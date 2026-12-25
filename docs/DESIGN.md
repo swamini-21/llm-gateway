@@ -13,7 +13,7 @@ Why the gateway works the way it does, file by file.
 | `gateway/schemas.py` | What a valid request looks like |
 | `gateway/router.py` | Timeout, retry, fallback |
 | `gateway/breaker.py` | Circuit breaker |
-| `gateway/providers.py` | Translates to and from Claude and Ollama |
+| `gateway/providers.py` | Translates to and from Claude, OpenAI and Ollama |
 | `gateway/limits.py` | Rate limit and budget in Redis |
 | `gateway/store.py` | App keys and request log in SQLite |
 | `gateway/admin.py` | Create apps, print the usage report |
@@ -25,13 +25,17 @@ Why the gateway works the way it does, file by file.
 | Timeout, connection, 5xx, 529 | Yes | Yes | Often gone a moment later |
 | 429 with a short `retry-after` | Yes, after that wait | Yes | The provider said when to return |
 | 429 with a long `retry-after` | No | Yes | The user should not wait |
-| 401, 402, 403, 404 | No | Yes | Our key, credit or model name is wrong. Trying again won't fix it, but another provider can answer |
+| 401, 402, 403, 404, and a 429 that means "out of credit" | No | Yes | Our key, credit or model name is wrong. Trying again won't fix it, but another provider can answer |
 | 400 | No | No | The app's request is wrong, so the app should be told |
-| Claude refuses for safety | No | No | A refusal is an answer. Falling back would shop for a model that says yes |
+| The model refuses for safety | No | No | A refusal is an answer. Falling back would shop for a model that says yes |
 
 ## Choices worth explaining
 
-**Retries happen in one place.** The Anthropic SDK also retries by default. With both on, 2 gateway attempts times 3 SDK attempts is 6 calls, and the circuit breaker sees only 2 of them. The SDK's retries are turned off.
+**Retries happen in one place.** The Anthropic and OpenAI SDKs also retry by default. With both on, 2 gateway attempts times 3 SDK attempts is 6 calls, and the circuit breaker sees only 2 of them. The SDKs' retries are turned off.
+
+**Two hosted providers.** A second Claude model would help if one model is overloaded, but not if all of Anthropic is down. OpenAI is a separate company with separate servers. The local model is a last resort that needs no internet.
+
+**Fallback is chosen per app.** Routes let each app decide which models it accepts. The compliance RAG accepts OpenAI but not the local model, based on a quality test.
 
 **Random waits (jitter).** If 100 requests fail together and all wait exactly 0.5 seconds, they hit the provider together again. A random wait spreads them out.
 

@@ -41,6 +41,7 @@ SCENARIOS = ["healthy", "flaky", "rate_limited", "outage", "hang"]
 def write_config(folder: str, attempts: int, threshold: int) -> str:
     config = yaml.safe_load(Path("gateway.yaml").read_text(encoding="utf-8"))
     config["targets"]["claude-haiku"]["timeout_s"] = TIMEOUT_S
+    config["routes"]["default"] = ["claude-haiku", "local-qwen"]  # only these two are simulated
     config["retry"]["max_attempts"] = attempts
     config["breaker"] = {"failure_threshold": threshold, "cooldown_s": COOLDOWN_S}
     path = Path(folder) / "gateway.yaml"

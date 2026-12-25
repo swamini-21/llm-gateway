@@ -1,6 +1,6 @@
 """Provider adapters: one common call in, one common answer or one common error out.
 
-The router never sees an Anthropic or Ollama type. Each adapter translates the request,
+The router never sees an Anthropic, OpenAI or Ollama type. Each adapter translates the request,
 and turns that provider's failures into a ProviderError with a kind the router understands.
 """
 import os
@@ -10,6 +10,7 @@ from typing import Protocol
 
 import anthropic
 import httpx2 as httpx
+import openai
 
 from .config import Target
 from .schemas import ChatRequest
@@ -103,6 +104,56 @@ class AnthropicProvider:
 
     async def close(self):
         await self.client.close()
+
+
+class OpenAIProvider:
+    # A 429 normally means "slow down", but these mean "out of money". Waiting won't fix that.
+    NO_CREDIT = {"insufficient_quota", "credit_balance_exhausted", "api_key_spend_limit_exceeded",
+                 "project_spend_limit_exceeded", "organization_spend_limit_exceeded",
+                 "organization_usage_limit_exceeded"}
+
+    def __init__(self, client: openai.AsyncOpenAI | None = None):
+        # Unlike Anthropic's, this client can't be created without a key. Without one the gateway
+        # still starts, and only the OpenAI targets fail.
+        if client is None and os.getenv("OPENAI_API_KEY"):
+            client = openai.AsyncOpenAI(max_retries=0)  # the router does the retrying
+        self.client = client
+
+    async def complete(self, req, target, timeout):
+        if self.client is None:
+            raise ProviderError(Kind.CONFIG, "OPENAI_API_KEY is not set")
+        messages = req.turns
+        if req.system:
+            messages = [{"role": "system", "content": req.system}, *messages]
+        args = {"model": target.model, "messages": messages, "max_completion_tokens": req.max_tokens}
+        if "effort" in target.options:
+            args["reasoning_effort"] = target.options["effort"]
+        try:
+            resp = await self.client.chat.completions.create(**args, timeout=timeout)
+        except openai.APITimeoutError as e:  # subclass of APIConnectionError, so it goes first
+            raise ProviderError(Kind.TIMEOUT, f"no answer within {timeout:.1f}s") from e
+        except openai.APIConnectionError as e:
+            raise ProviderError(Kind.CONNECTION, "could not connect") from e
+        except openai.APIStatusError as e:
+            kind = Kind.CONFIG if {e.code, e.type} & self.NO_CREDIT else kind_for_status(e.status_code)
+            raise ProviderError(kind, f"HTTP {e.status_code}: {e.message}",
+                                parse_retry_after(e.response.headers)) from e
+        except openai.OpenAIError as e:  # a reply the SDK could not read
+            raise ProviderError(Kind.SERVER, "unreadable response") from e
+        if not resp.choices or not resp.usage:
+            raise ProviderError(Kind.SERVER, "unreadable response")
+        choice = resp.choices[0]
+        refused = choice.message.refusal or choice.finish_reason == "content_filter"
+        return Completion(
+            text=choice.message.content or choice.message.refusal or "",
+            finish_reason="content_filter" if refused else "length" if choice.finish_reason == "length" else "stop",
+            input_tokens=resp.usage.prompt_tokens,
+            output_tokens=resp.usage.completion_tokens,
+        )
+
+    async def close(self):
+        if self.client:
+            await self.client.close()
 
 
 class OllamaProvider:

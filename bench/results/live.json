@@ -1,0 +1,28 @@
+{
+  "run_at": "2026-12-25T04:52:53+00:00",
+  "providers": "real, outage simulated",
+  "phases": [
+    {
+      "phase": "healthy",
+      "requests": 20,
+      "success_pct": 100.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 1025,
+      "p95_ms": 1158,
+      "claude_calls": 20,
+      "first_ms": 1156,
+      "cost_usd": 0.001005
+    },
+    {
+      "phase": "outage",
+      "requests": 20,
+      "success_pct": 100.0,
+      "fallback_pct": 100.0,
+      "p50_ms": 916,
+      "p95_ms": 1554,
+      "claude_calls": 5,
+      "first_ms": 6560,
+      "cost_usd": 0.0
+    }
+  ]
+}

@@ -13,7 +13,7 @@ class Strict(BaseModel):
 
 class Target(Strict):
     """One model at one provider."""
-    provider: Literal["anthropic", "ollama"]
+    provider: Literal["anthropic", "openai", "ollama"]
     model: str
     timeout_s: float = Field(gt=0)
     input_usd_per_mtok: float = Field(ge=0)

@@ -1,17 +1,19 @@
-"""Live failure test: real Claude and real Ollama, only the outage is simulated.
+"""Live failure test: real models, only the Claude outage is simulated.
 
-    python -m bench.live
+    python -m bench.live --route hosted     # the backup is OpenAI
+    python -m bench.live --route default    # OpenAI, then the local model
 
-Needs ANTHROPIC_API_KEY in .env, Ollama running with the model from gateway.yaml, and Redis
-(docker compose up -d redis). Claude is called through bench/fake_providers.py, which passes
-calls on to the real API until the outage starts. About 20 short Claude answers, well under $0.01.
+Needs the API keys in .env, and Redis (docker compose up -d redis). Claude is called through bench/fake_providers.py, which passes
+calls on to the real API until the outage starts. About 40 short answers, well under $0.01.
 Uses gateway.yaml exactly as shipped.
 """
+import argparse
 import asyncio
 import json
 import os
 import tempfile
 import time
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,26 +31,27 @@ TOPICS = ["a checking account", "a credit card grace period", "a wire transfer",
           "a remittance", "a debit card hold", "a late fee", "a savings account"]
 
 
-async def ask(client, key, topic) -> dict:
+async def ask(client, key, topic, route) -> dict:
     started = time.perf_counter()
     r = await client.post(f"{GATEWAY}/v1/chat/completions", headers={"authorization": f"Bearer {key}"},
-                          json={"messages": [{"role": "user", "content": f"In two sentences, what is {topic}?"}]})
+                          json={"model": route, "messages": [{"role": "user", "content": f"In two sentences, what is {topic}?"}]})
     ms = (time.perf_counter() - started) * 1000
     if r.status_code != 200:
-        return {"ok": False, "ms": ms, "fallback": False, "cost": 0, "error": r.text}
+        return {"ok": False, "ms": ms, "fallback": False, "cost": 0, "served_by": None, "error": r.text}
     body = r.json()
     return {"ok": bool(body["choices"][0]["message"]["content"].strip()), "ms": ms,
-            "fallback": body["gateway"]["used_fallback"], "cost": body["gateway"]["cost_usd"]}
+            "fallback": body["gateway"]["used_fallback"], "cost": body["gateway"]["cost_usd"],
+            "served_by": body["gateway"]["served_by"]}
 
 
-async def phase(client, key, mode) -> dict:
+async def phase(client, key, mode, route) -> dict:
     await client.post(f"{FAKE}/control/{mode}")
-    results = [await ask(client, key, topic) for topic in TOPICS]  # one at a time, like a single user
+    results = [await ask(client, key, topic, route) for topic in TOPICS]  # one at a time, like a single user
     calls = (await client.post(f"{FAKE}/control/healthy")).json()
     for r in results:
         if not r["ok"]:
             print("  not answered:", r.get("error", "empty answer"))
-    row = {"phase": mode, **summarize(results, calls), "first_ms": round(results[0]["ms"]),
+    row = {"phase": mode, "served_by": dict(Counter(r["served_by"] for r in results)), **summarize(results, calls), "first_ms": round(results[0]["ms"]),
            "cost_usd": round(sum(r["cost"] for r in results), 6)}
     print(row, flush=True)
     if mode == "healthy" and row["fallback_pct"]:
@@ -56,7 +59,7 @@ async def phase(client, key, mode) -> dict:
     return row
 
 
-async def main():
+async def main(route: str):
     load_dotenv()
     if not os.getenv("ANTHROPIC_API_KEY"):
         raise SystemExit("ANTHROPIC_API_KEY is missing from .env")
@@ -71,18 +74,20 @@ async def main():
             async with httpx.AsyncClient(timeout=120, trust_env=False) as client:
                 await wait_until_up(client, f"{FAKE}/docs")
                 await wait_until_up(client, f"{GATEWAY}/health")
-                rows = [await phase(client, key, "healthy"), await phase(client, key, "outage")]
+                rows = [await phase(client, key, mode, route) for mode in ("healthy", "outage")]
         finally:
             gateway.terminate()
             fake.terminate()
             gateway.wait()
             fake.wait()
-    out = Path("bench/results/live.json")
+    out = Path(f"bench/results/live_{route}.json")
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps({"run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                               "providers": "real, outage simulated", "phases": rows}, indent=2), encoding="utf-8")
+                               "route": route, "providers": "real, outage simulated", "phases": rows}, indent=2), encoding="utf-8")
     print(f"Saved to {out}")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--route", default="hosted")
+    asyncio.run(main(parser.parse_args().route))

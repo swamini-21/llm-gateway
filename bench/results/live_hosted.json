@@ -1,0 +1,35 @@
+{
+  "run_at": "2026-12-25T07:09:47+00:00",
+  "route": "hosted",
+  "providers": "real, outage simulated",
+  "phases": [
+    {
+      "phase": "healthy",
+      "served_by": {
+        "claude-haiku": 20
+      },
+      "requests": 20,
+      "success_pct": 100.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 939,
+      "p95_ms": 1142,
+      "claude_calls": 20,
+      "first_ms": 1027,
+      "cost_usd": 0.000983
+    },
+    {
+      "phase": "outage",
+      "served_by": {
+        "gpt-luna": 20
+      },
+      "requests": 20,
+      "success_pct": 100.0,
+      "fallback_pct": 100.0,
+      "p50_ms": 1267,
+      "p95_ms": 2850,
+      "claude_calls": 5,
+      "first_ms": 2552,
+      "cost_usd": 0.00049
+    }
+  ]
+}

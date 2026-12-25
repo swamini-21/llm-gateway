@@ -8,6 +8,14 @@ targets:
     output_usd_per_mtok: 0.50
     options:
       effort: low
+  gpt-luna:
+    provider: openai
+    model: gpt-6-luna
+    timeout_s: 15
+    input_usd_per_mtok: 0.10    # checked 2026-12-24
+    output_usd_per_mtok: 0.50
+    options:
+      effort: low
   local-qwen:
     provider: ollama
     model: qwen3.5:4b           # 3.3 GB, fits next to the RAG models on an 8 GB GPU
@@ -21,8 +29,10 @@ targets:
 
 # What an app puts in "model". Targets are tried in order.
 routes:
-  default: [claude-haiku, local-qwen]
+  default: [claude-haiku, gpt-luna, local-qwen]
+  hosted: [claude-haiku, gpt-luna]   # no small local model
   claude-only: [claude-haiku]   # for apps that prefer an error over a weaker model
+  openai-only: [gpt-luna]
   local-only: [local-qwen]
 
 retry:

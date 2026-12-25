@@ -17,7 +17,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .config import Config, load_config
 from .limits import Limiter, connect
-from .providers import AnthropicProvider, OllamaProvider
+from .providers import AnthropicProvider, OllamaProvider, OpenAIProvider
 from .router import AllProvidersFailed, RequestRejected, Router
 from .schemas import ChatRequest
 from .store import App, Store, utc_now
@@ -54,7 +54,8 @@ def create_app(config: Config | None = None, providers: dict | None = None,
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         cfg = config or load_config()
-        provs = providers or {"anthropic": AnthropicProvider(), "ollama": OllamaProvider()}
+        provs = providers or {"anthropic": AnthropicProvider(), "openai": OpenAIProvider(),
+                              "ollama": OllamaProvider()}
         app.state.config = cfg
         app.state.store = store or Store(os.getenv("GATEWAY_DB", "data/gateway.db"))
         app.state.limiter = limiter or Limiter(connect(os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")))
