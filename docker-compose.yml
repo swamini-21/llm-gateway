@@ -1,0 +1,26 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"   # this computer only
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_URL: http://host.docker.internal:11434   # Ollama runs on Windows, outside Docker
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - gateway-data:/app/data
+    depends_on:
+      - redis
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:6379:6379"   # so tests and scripts outside Docker can use it
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+
+volumes:
+  gateway-data:
+  redis-data:

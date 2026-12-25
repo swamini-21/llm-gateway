@@ -1,0 +1,213 @@
+{
+  "run_at": "2026-12-25T03:07:41+00:00",
+  "providers": "simulated",
+  "concurrency": 10,
+  "claude_timeout_s": 2.0,
+  "cooldown_s": 5.0,
+  "results": [
+    {
+      "setup": "No protection",
+      "scenario": "healthy",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 63,
+      "p95_ms": 81,
+      "claude_calls": 200
+    },
+    {
+      "setup": "No protection",
+      "scenario": "flaky",
+      "requests": 200,
+      "success_pct": 65.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 63,
+      "p95_ms": 80,
+      "claude_calls": 200
+    },
+    {
+      "setup": "No protection",
+      "scenario": "rate_limited",
+      "requests": 200,
+      "success_pct": 0.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 42,
+      "p95_ms": 90,
+      "claude_calls": 200
+    },
+    {
+      "setup": "No protection",
+      "scenario": "outage",
+      "requests": 200,
+      "success_pct": 0.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 42,
+      "p95_ms": 99,
+      "claude_calls": 200
+    },
+    {
+      "setup": "No protection",
+      "scenario": "hang",
+      "requests": 200,
+      "success_pct": 0.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 2008,
+      "p95_ms": 2020,
+      "claude_calls": 200
+    },
+    {
+      "setup": "Retry",
+      "scenario": "healthy",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 62,
+      "p95_ms": 78,
+      "claude_calls": 200
+    },
+    {
+      "setup": "Retry",
+      "scenario": "flaky",
+      "requests": 200,
+      "success_pct": 91.5,
+      "fallback_pct": 0.0,
+      "p50_ms": 65,
+      "p95_ms": 484,
+      "claude_calls": 264
+    },
+    {
+      "setup": "Retry",
+      "scenario": "rate_limited",
+      "requests": 200,
+      "success_pct": 0.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 40,
+      "p95_ms": 95,
+      "claude_calls": 200
+    },
+    {
+      "setup": "Retry",
+      "scenario": "outage",
+      "requests": 200,
+      "success_pct": 0.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 252,
+      "p95_ms": 488,
+      "claude_calls": 400
+    },
+    {
+      "setup": "Retry",
+      "scenario": "hang",
+      "requests": 200,
+      "success_pct": 0.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 4263,
+      "p95_ms": 4478,
+      "claude_calls": 400
+    },
+    {
+      "setup": "Retry + fallback",
+      "scenario": "healthy",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 62,
+      "p95_ms": 84,
+      "claude_calls": 200
+    },
+    {
+      "setup": "Retry + fallback",
+      "scenario": "flaky",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 8.5,
+      "p50_ms": 64,
+      "p95_ms": 531,
+      "claude_calls": 266
+    },
+    {
+      "setup": "Retry + fallback",
+      "scenario": "rate_limited",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 100.0,
+      "p50_ms": 164,
+      "p95_ms": 180,
+      "claude_calls": 200
+    },
+    {
+      "setup": "Retry + fallback",
+      "scenario": "outage",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 100.0,
+      "p50_ms": 434,
+      "p95_ms": 649,
+      "claude_calls": 400
+    },
+    {
+      "setup": "Retry + fallback",
+      "scenario": "hang",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 100.0,
+      "p50_ms": 4408,
+      "p95_ms": 4633,
+      "claude_calls": 400
+    },
+    {
+      "setup": "Retry + fallback + breaker",
+      "scenario": "healthy",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 0.0,
+      "p50_ms": 62,
+      "p95_ms": 81,
+      "claude_calls": 200
+    },
+    {
+      "setup": "Retry + fallback + breaker",
+      "scenario": "flaky",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 5.5,
+      "p50_ms": 62,
+      "p95_ms": 503,
+      "claude_calls": 244
+    },
+    {
+      "setup": "Retry + fallback + breaker",
+      "scenario": "rate_limited",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 100.0,
+      "p50_ms": 160,
+      "p95_ms": 178,
+      "claude_calls": 6
+    },
+    {
+      "setup": "Retry + fallback + breaker",
+      "scenario": "outage",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 100.0,
+      "p50_ms": 160,
+      "p95_ms": 182,
+      "claude_calls": 10
+    },
+    {
+      "setup": "Retry + fallback + breaker",
+      "scenario": "hang",
+      "requests": 200,
+      "success_pct": 100.0,
+      "fallback_pct": 100.0,
+      "p50_ms": 160,
+      "p95_ms": 270,
+      "claude_calls": 10
+    }
+  ],
+  "recovery": {
+    "seconds_to_main_model": 4.5,
+    "failed_requests": 0
+  }
+}

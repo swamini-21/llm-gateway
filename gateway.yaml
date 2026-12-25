@@ -1,0 +1,36 @@
+# Models the gateway can use. Prices are US dollars per million tokens.
+targets:
+  claude-haiku:
+    provider: anthropic
+    model: claude-haiku-5-5
+    timeout_s: 15
+    input_usd_per_mtok: 0.10    # prompts up to 100K tokens, checked 2026-12-24
+    output_usd_per_mtok: 0.50
+    options:
+      effort: low
+  local-qwen:
+    provider: ollama
+    model: qwen3.5:4b           # 3.3 GB, fits next to the RAG models on an 8 GB GPU
+    timeout_s: 40               # the first call also loads the model into GPU memory
+    input_usd_per_mtok: 0
+    output_usd_per_mtok: 0
+    options:
+      think: false
+      num_ctx: 16384
+      keep_alive: 30m
+
+# What an app puts in "model". Targets are tried in order.
+routes:
+  default: [claude-haiku, local-qwen]
+  claude-only: [claude-haiku]   # for apps that prefer an error over a weaker model
+  local-only: [local-qwen]
+
+retry:
+  max_attempts: 2               # per target, including the first try
+  backoff_base_s: 0.5
+  backoff_max_s: 4
+  deadline_s: 60                # whole request, all targets together
+
+breaker:
+  failure_threshold: 5          # failures in a row before the circuit opens
+  cooldown_s: 30
