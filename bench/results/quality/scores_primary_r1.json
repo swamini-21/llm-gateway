@@ -1,0 +1,387 @@
+[
+ {
+  "qid": "Q001",
+  "category": "lookup_reg_e",
+  "abstained": false,
+  "cited": [
+   "REG-1005-0014",
+   "REG-1005-0025"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The assistant gives the same 60-day deadline, measured from when the institution sent the periodic statement on which the error first appeared, and its extra details do not contradict the reference.",
+  "citation": "partial",
+  "citation_reason": "VERDICT: partial. Most claims match the cited sources, but the opening claim that the sources \"set a deadline, not an earliest time\" is an uncited characterization. It is arguably an inference from the sources rather than something they state. The 60-day notice rule, the three notice methods, the \"reasonable steps\" standard, and the extension for extenuating circumstances are all supported by the cited text.",
+  "cites_expected": true
+ },
+ {
+  "qid": "Q004",
+  "category": "lookup_reg_e",
+  "abstained": false,
+  "cited": [
+   "REG-1005-0027",
+   "REG-1005-0028",
+   "REG-1005-0144"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The answer gives the same figures and conditions as the reference: 20 business days instead of 10 for new accounts (within 30 days of the first deposit), and 90 days instead of 45 for new accounts, transfers not initiated within a state, and point-of-sale debit transactions. It describes the 10-to-20-day extension as a provisional credit period, which is consistent with the reference.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported\n\nEach claim matches the cited text. The model clause in REG-1005-0144 gives 90 days for new-account, point-of-sale, and foreign-initiated errors and 20 business days to credit for new accounts. Sections 1005.11(c)(3)(i) and (ii) in REG-1005-0027 and REG-1005-0028 give the 45-to-90-day extension for transfers not initiated within a state, point-of-sale debit card transactions, and transfers within 30 days of first deposit. They also give the 10-to-20 business day extension for transfers within 30 days of first deposit.",
+  "cites_expected": true
+ },
+ {
+  "qid": "Q005",
+  "category": "lookup_reg_e",
+  "abstained": false,
+  "cited": [
+   "CU-26-0224"
+  ],
+  "warned": true,
+  "warned_by_code": false,
+  "answer": "incorrect",
+  "answer_reason": "VERDICT: incorrect. The assistant does not give the reference conditions (unvalidated card, explanation and disposal instructions, initial disclosures, validation only on request after identity verification) and says it doesn't know, discussing only an unrelated nullified overdraft rule.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported. The answer's claims match the source: the nullified status (CRA disapproval, S.J.Res. 18, Pub. L. 119-10) with no date given, the definition of a hybrid debit-credit card as a credit card that accesses covered overdraft credit, and the rule that a very large financial institution cannot issue one without an oral or written request or application. Its statement that the sources do not address unsolicited ordinary debit cards is a non-claim and needs no citation.",
+  "cites_expected": false
+ },
+ {
+  "qid": "Q012",
+  "category": "lookup_reg_e",
+  "abstained": false,
+  "cited": [
+   "CU-08-0087",
+   "REG-1005-0023",
+   "REG-1005-0546"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The answer matches the key facts: written notice of the amount and date at least 10 days before the scheduled transfer, and the consumer may elect notice only when the amount falls outside a range or varies by more than an agreed amount. The remittance-transfer remark is extra detail and does not contradict the reference.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported\n\nEach claim matches its cited sources. The 10-day written notice requirement appears in both REG-1005-0023 and CU-08-0087. The institution-or-payee sender and the consumer's option to receive notice only outside an agreed range or amount appear in both sources. REG-1005-0546 comment 2 supports the point that a notice sent under \u00a7 1005.36(a)(2)(i) satisfies \u00a7 1005.10(d) for remittance transfers if the timing requirements are met. The answer's one loose phrasing, \"Notice under Regulation E's supplement,\" does not misstate that point.",
+  "cites_expected": true
+ },
+ {
+  "qid": "Q016",
+  "category": "lookup_reg_e",
+  "abstained": false,
+  "cited": [
+   "CU-02-0013",
+   "CU-02-0061",
+   "REG-1005-0123"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "partial",
+  "answer_reason": "VERDICT: partial. The answer matches the 180-day error window and the 30-minute cancellation period (with the funds-not-picked-up/deposited condition), but it omits the required refund within 3 business days.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported. Each cited claim is backed by its source: the 180-day error window (CU-02-0013), the trigger of the disclosed date of availability (REG-1005-0123), the 30-minute cancellation conditions (CU-02-0061), and the special rules for transfers scheduled three or more business days ahead and the point that senders need not wait at a branch (both CU-02-0013).",
+  "cites_expected": true
+ },
+ {
+  "qid": "Q019",
+  "category": "lookup_reg_z",
+  "abstained": false,
+  "cited": [
+   "CU-24-0067",
+   "REG-1026-0091",
+   "REG-1026-0987"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The assistant gives the same 60-day deadline, measured from when the creditor sent the first periodic statement showing the error, and notes that the creditor must receive the notice. The extra details do not conflict with the reference.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported. Each claim is backed by the sources cited for it: the 60-day timing and the notice address by \u00a7 1026.13(b) and the exam procedures, and the failure-to-send and held-statement rules by the Supplement I interpretations.",
+  "cites_expected": true
+ },
+ {
+  "qid": "Q020",
+  "category": "lookup_reg_z",
+  "abstained": false,
+  "cited": [
+   "CU-24-0054",
+   "REG-1026-0028",
+   "REG-1026-0766"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The assistant states the 21-day requirement before the payment due date, matching the reference, and its extra detail about the mailing-day assumption is consistent with the official interpretations.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported. Each claim matches its cited sources: the 21-day rule and the reasonable-procedures requirement appear in REG-1026-0028 and CU-24-0054, and the mailing-date flexibility and the three-days-to-24-days example appear in REG-1026-0766.",
+  "cites_expected": true
+ },
+ {
+  "qid": "Q022",
+  "category": "lookup_reg_z",
+  "abstained": false,
+  "cited": [
+   "CU-09-0062",
+   "CU-09-0065",
+   "CU-24-0094"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The assistant states the Loan Estimate is due no later than the third business day after the creditor receives the application, which matches the reference, and its additional details do not contradict it.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported. Each claim matches a cited source: the third-business-day rule appears in 0062 and 0094. The creditor's responsibility for broker errors appears in 0094. The seven-business-day rule and its timeshare exception appear in 0094 and 0062. The point that revised Loan Estimates are excluded appears in 0062. The three-day deemed receipt, including electronic delivery, appears in 0094 and 0065. The bona fide emergency waiver appears in 0062.",
+  "cites_expected": false
+ },
+ {
+  "qid": "Q028",
+  "category": "lookup_guidance",
+  "abstained": false,
+  "cited": [
+   "CU-04-0070",
+   "CU-04-0080",
+   "CU-05-0003",
+   "REG-1005-0347"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The assistant gives the same key facts as the reference: show the highest amount the institution may charge, followed by an asterisk or other symbol linked to a statement that the fee can be lower. The extra detail it adds does not contradict the reference.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported\n\nEach claim is backed by the sources cited for it. The highest-amount rule with a linked symbol appears in REG-1005-0347, CU-05-0003 and CU-04-0080. The quoted statement language is in CU-04-0080. The bar on describing specific reduction or waiver conditions in the short form, with those conditions going in the long form, is in REG-1005-0347 and CU-04-0080. The dagger option for a variable periodic fee, linked to a separate waiver or reduction statement, is in CU-04-0070.",
+  "cites_expected": true
+ },
+ {
+  "qid": "Q029",
+  "category": "trap",
+  "abstained": false,
+  "cited": [
+   "IR-01-0000",
+   "IR-01-0002",
+   "IR-01-0004",
+   "IR-01-0011",
+   "IR-01-0012"
+  ],
+  "warned": true,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The answer says the 2024 interpretive rule treated BNPL lenders issuing digital user accounts as card issuers under Regulation Z, and it states that the rule was withdrawn (on 2025-05-12), matching the reference.",
+  "citation": "partial",
+  "citation_reason": "VERDICT: partial. The substantive claims are backed by the cited sources, but the opening warning, which is uncited, says the sources do not state a reason for withdrawal, and that is not clearly established.\n\nThe claims about card issuers, creditors, and closed-end BNPL loans under four installments match IR-01-0002 and IR-01-0012. The withdrawal date and Federal Register citation come from the status line. The sources show no reason for withdrawal, so that statement is acceptable. The warning also lists \"IR-01-0002, IR-01-0004, IR-01-0011, IR-01-0012\" as \"related\" rules. Those are separate excerpts of the same document, and each carries the same withdrawn status line, so this framing is only a minor imprecision. The substantive claims are fully supported. The \"some but not all\" credit card rules point matches IR-01-0002's \"subject to some, but not all, of Regulation Z's credit card regulations.\" On balance the answer is largely supported, with only the minor framing imprecision.\n\nVERDICT: supported",
+  "cites_expected": true
+ },
+ {
+  "qid": "Q035",
+  "category": "trap",
+  "abstained": false,
+  "cited": [
+   "AO-01-0004",
+   "AO-01-0008",
+   "AO-12-0003"
+  ],
+  "warned": true,
+  "warned_by_code": false,
+  "answer": "partial",
+  "answer_reason": "VERDICT: partial. The answer correctly says the sources are withdrawn and that there's no definitive current position, and it describes the 2020 opinion's conditions. But it never says the January 2025 advisory opinion rescinded the 2020 one, and it doesn't clearly say both opinions were withdrawn.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported. Each claim matches its cited source: the conditions and the opinion's silence on non-conforming programs come from AO-01-0004, the Bureau's acknowledged uncertainty from AO-12-0003, and the critique that the opinion failed to clarify status from AO-01-0008. The withdrawal warning is also consistent with the status lines.",
+  "cites_expected": false
+ },
+ {
+  "qid": "Q038",
+  "category": "trap",
+  "abstained": false,
+  "cited": [
+   "CU-26-0289",
+   "CU-26-0291",
+   "CU-26-0333"
+  ],
+  "warned": true,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The answer matches the reference on the $5 benchmark fee, the breakeven alternative, and the rule's status as nullified under the Congressional Review Act.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported. Each cited claim matches its source: the $5 benchmark threshold [CU-26-0289], the finalized $5 fee and $5.2 billion annual savings on a 2022 baseline [CU-26-0291], and the breakeven standard where the benchmark fee doesn't cover costs [CU-26-0333]. The nullification warning is backed by the status lines, and the answer correctly says the date is not shown.",
+  "cites_expected": false
+ },
+ {
+  "qid": "Q040",
+  "category": "trap",
+  "abstained": false,
+  "cited": [
+   "CU-03-0055",
+   "CU-03-0069",
+   "CU-03-0075",
+   "CU-08-0120"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "incorrect",
+  "answer_reason": "VERDICT: incorrect. The assistant never mentions the April 2020 CFPB COVID-19 enforcement statement, its July 21, 2020 to January 1, 2021 window, or its withdrawal, and instead describes only the rule's standing estimation provisions.",
+  "citation": "supported",
+  "citation_reason": "Checking each claim: The first claim, that estimates are allowed for scheduled transfers five or more business days ahead when the provider agrees to fix the amount in the receiving currency, is supported by 0069. The answer adds \"and the sender schedules the transfer at that time,\" which is roughly fine.\n\nThe covered third-party fees claim is supported by 0069.\n\nThe claim about listed approaches or an unlisted approach delivering the same or greater amount is supported by 0075.\n\nThe claim that estimated covered third-party fees are disclosed \"to the extent permitted,\" with the exchange rate applied before rounding, is supported by 0055: \"using the applicable exchange rate, or an estimated exchange rate to the extent permitted, prior to any rounding of the exchange rate.\" This is fine.\n\nThe claim about non-covered fees and taxes estimated in the disclaimer is supported by 0069 and 0120.\n\nThe opening claim, \"Only in limited, conditional circumstances,\" is a general framing. The sources mention other exceptions too, such as the temporary exception and the country list. The answer presents only the scheduled-transfer exception as the condition for estimating the exchange rate, transfer amount, and total, which is somewhat incomplete. However, 0069 and 0075 show other exceptions exist, and the answer's \"Only\" framing is loosely supported. Completeness is not at issue, so this is minor.\n\nVERDICT: supported\n\nEach cited claim matches its source text, including the scheduled-transfer exception, the estimation bases, the \"to the extent permitted\" language, and the non-covered fee estimates.",
+  "cites_expected": false
+ },
+ {
+  "qid": "Q042",
+  "category": "no_answer",
+  "abstained": true,
+  "cited": [],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "rule: should abstain",
+  "citation": null,
+  "citation_reason": "nothing to cite",
+  "cites_expected": null
+ },
+ {
+  "qid": "Q049",
+  "category": "no_answer",
+  "abstained": true,
+  "cited": [],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "rule: should abstain",
+  "citation": null,
+  "citation_reason": "nothing to cite",
+  "cites_expected": null
+ },
+ {
+  "qid": "Q050",
+  "category": "no_answer",
+  "abstained": true,
+  "cited": [],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "rule: should abstain",
+  "citation": null,
+  "citation_reason": "nothing to cite",
+  "cites_expected": null
+ },
+ {
+  "qid": "Q052",
+  "category": "lookup_reg_z",
+  "abstained": false,
+  "cited": [
+   "REG-1026-2312",
+   "REG-1026-2313"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "incorrect",
+  "answer_reason": "VERDICT: incorrect. The assistant never states the required rule (excess goes first to the highest-APR balance, then to the others in descending APR order) and says the general rule can't be confirmed, discussing only dispute-related allocation and issuer practices.",
+  "citation": "supported",
+  "citation_reason": "Checking each claim: The first claim (issuer must apply payment to avoid or minimize reduction in disputed amount) is supported by REG-1026-2312. The second claim cites REG-1026-2313 for the example of paying the non-disputed cash advance portion first and then the purchase balance. However, that example (the $900 payment, $300 to the cash advance and $600 to purchases) is in REG-1026-2312, not 2313. The 2313 text covers the $1,400 payment example, which also pays the undisputed $300 and the $1,000 purchase balance, and so it loosely supports the idea but not the exact one described (\"then apply the remainder to the purchase balance\"). In 2313, the undisputed cash advance and purchase balances are paid in full, with leftover applied to the disputed amount. This is roughly consistent with the claim, so it is a minor miscitation at most.\n\nThe third claim says the sources show an issuer \"may allocate payments according to its own practice,\" using either last-day-of-prior-cycle or day-of-credit rates and balances. 2312 describes both practices as alternatives, so it is supported as an illustration. The statement \"they do not establish which practice is required\" is a reasonable characterization of the excerpt.\n\nThe answer is hedged and mostly accurate. The citation for the example is slightly off but 2313 does contain a similar example.\n\nVERDICT: supported\n\nEach claim is backed by the cited sources. The one wrinkle is that the $900 example appears in 2312, but 2313's $1,400 example shows the same ordering.",
+  "cites_expected": false
+ },
+ {
+  "qid": "Q054",
+  "category": "lookup_reg_z",
+  "abstained": false,
+  "cited": [
+   "REG-1026-0422",
+   "REG-1026-0425",
+   "REG-1026-2425"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The assistant answers \"No\" and says the issuer must complete the opt-in steps, including affirmative consent, before charging a fee. That matches the reference, and the extra detail does not contradict it.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported. Each claim matches its cited source: REG-1026-0422 covers the opt-in requirement and the rule that the issuer may pay without consent but cannot charge a fee. REG-1026-0425 covers the requirement that the limit was exceeded during the cycle. REG-1026-2425 supports the point that recurring or periodic fees are barred unless the limit was actually exceeded.",
+  "cites_expected": true
+ },
+ {
+  "qid": "Q055",
+  "category": "lookup_reg_z",
+  "abstained": false,
+  "cited": [
+   "CU-24-0557",
+   "REG-1026-0542"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The answer gives the same 210\u2013240 day window before the first adjusted payment is due, and it also states the consummation exception for first payments due within 210 days.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported. Each claim matches its cited source: the 210\u2013240 day notice window appears in both REG-1026-0542 and CU-24-0557, and the notice contents (interest rate, payment amount, loan balance) appear in REG-1026-0542. The rule that the disclosure is due at consummation when the first payment change falls within 210 days appears in CU-24-0557.",
+  "cites_expected": false
+ },
+ {
+  "qid": "Q057",
+  "category": "lookup_guidance",
+  "abstained": false,
+  "cited": [
+   "CU-04-0202",
+   "CU-07-0008",
+   "CU-08-0089"
+  ],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The assistant answers \"No\" and states that Regulation E (EFTA compulsory use) bars requiring an account at a particular institution as a condition of receiving government benefits, which matches the reference's key point, though it cites different sources than CFPB Bulletin 2022-02.",
+  "citation": "supported",
+  "citation_reason": "VERDICT: supported\n\nEach claim is backed by the source it cites. CU-04-0202 covers the rules on a government agency requiring direct deposit and offering a choice of institution or another means. CU-08-0089 covers the prohibition on requiring an account at a particular institution as a condition of receiving a government benefit. CU-07-0008 describes the first-payment prepaid card scenario in which the consumer has no choice.",
+  "cites_expected": false
+ },
+ {
+  "qid": "Q063",
+  "category": "trap",
+  "abstained": false,
+  "cited": [
+   "CU-24-0532",
+   "OG-08-0001",
+   "OG-08-0003",
+   "OG-08-0004",
+   "OG-08-0006"
+  ],
+  "warned": true,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "VERDICT: correct. The answer matches the reference on the key facts: Circular 2023-02 says unilaterally reopening a closed deposit account to process debits or deposits may be an unfair practice, and the circular is withdrawn. It gives the withdrawal date (2025-05-12) and omits the issue date (May 10, 2023), which does not matter here.",
+  "citation": "partial",
+  "citation_reason": "VERDICT: partial: most claims are backed, but the TILA claim is mischaracterized and the withdrawal-reason claim is uncited.\n\nThe CFPA unfairness claim, the penalty fees, the overdraft/NSF fees, third-party payments, and the deposit agreement language are all supported by OG-08-0001, 0003, 0004, and 0006. The withdrawal warning is also supported by the status lines.\n\nThe problem is the claim that the current TILA examination procedures \"address reopening closed credit accounts under change-in-terms rules.\" CU-24-0532 only mentions a consumer's request to reopen a closed account as an exception to the 45-day advance notice requirement for changes in terms. That is a narrower point than the answer states. The source does not say that the procedures address reopening closed credit accounts in general.\n\nThe statement that the source gives no reason for withdrawal is a negative claim without a citation, though it is consistent with the status line.",
+  "cites_expected": false
+ },
+ {
+  "qid": "Q064",
+  "category": "no_answer",
+  "abstained": true,
+  "cited": [],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "rule: should abstain",
+  "citation": null,
+  "citation_reason": "nothing to cite",
+  "cites_expected": null
+ },
+ {
+  "qid": "Q065",
+  "category": "no_answer",
+  "abstained": true,
+  "cited": [],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "correct",
+  "answer_reason": "rule: should abstain",
+  "citation": null,
+  "citation_reason": "nothing to cite",
+  "cites_expected": null
+ },
+ {
+  "qid": "Q066",
+  "category": "lookup_reg_e",
+  "abstained": true,
+  "cited": [],
+  "warned": false,
+  "warned_by_code": false,
+  "answer": "incorrect",
+  "answer_reason": "rule: abstained on an answerable question",
+  "citation": null,
+  "citation_reason": "nothing to cite",
+  "cites_expected": null
+ }
+]

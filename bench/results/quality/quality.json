@@ -1,0 +1,278 @@
+{
+  "run_at": "2026-12-25T22:51:28+00:00",
+  "split": "test",
+  "questions": 24,
+  "set_sha256": "e36745f548141ae1bef8cd8fb257dd0946a303f1001a0ccbf39628ba10e98f4c",
+  "runs": 3,
+  "judge": "claude-sonnet-5-5",
+  "routes": {
+    "primary": {
+      "route": "claude-only",
+      "cost_usd": 0.035811,
+      "runs": [
+        {
+          "answers_correct": [
+            13,
+            19
+          ],
+          "answers_correct_or_partial": [
+            15,
+            19
+          ],
+          "citations_correct": [
+            15,
+            18
+          ],
+          "cites_expected_page": [
+            9,
+            18
+          ],
+          "outdated_rule_warned": [
+            4,
+            5
+          ],
+          "of_which_added_by_code": [
+            0,
+            5
+          ],
+          "false_warnings": [
+            1,
+            14
+          ],
+          "abstained_correctly": [
+            5,
+            5
+          ],
+          "abstained_wrongly": [
+            1,
+            19
+          ],
+          "no_verdict": [
+            0,
+            24
+          ]
+        },
+        {
+          "answers_correct": [
+            13,
+            19
+          ],
+          "answers_correct_or_partial": [
+            15,
+            19
+          ],
+          "citations_correct": [
+            16,
+            17
+          ],
+          "cites_expected_page": [
+            10,
+            17
+          ],
+          "outdated_rule_warned": [
+            4,
+            5
+          ],
+          "of_which_added_by_code": [
+            0,
+            5
+          ],
+          "false_warnings": [
+            0,
+            14
+          ],
+          "abstained_correctly": [
+            5,
+            5
+          ],
+          "abstained_wrongly": [
+            2,
+            19
+          ],
+          "no_verdict": [
+            0,
+            24
+          ]
+        },
+        {
+          "answers_correct": [
+            13,
+            19
+          ],
+          "answers_correct_or_partial": [
+            15,
+            19
+          ],
+          "citations_correct": [
+            15,
+            17
+          ],
+          "cites_expected_page": [
+            9,
+            17
+          ],
+          "outdated_rule_warned": [
+            4,
+            5
+          ],
+          "of_which_added_by_code": [
+            0,
+            5
+          ],
+          "false_warnings": [
+            0,
+            14
+          ],
+          "abstained_correctly": [
+            5,
+            5
+          ],
+          "abstained_wrongly": [
+            2,
+            19
+          ],
+          "no_verdict": [
+            0,
+            24
+          ]
+        }
+      ]
+    },
+    "fallback": {
+      "route": "openai-only",
+      "cost_usd": 0.017826,
+      "runs": [
+        {
+          "answers_correct": [
+            12,
+            19
+          ],
+          "answers_correct_or_partial": [
+            15,
+            19
+          ],
+          "citations_correct": [
+            15,
+            18
+          ],
+          "cites_expected_page": [
+            9,
+            18
+          ],
+          "outdated_rule_warned": [
+            4,
+            5
+          ],
+          "of_which_added_by_code": [
+            0,
+            5
+          ],
+          "false_warnings": [
+            1,
+            14
+          ],
+          "abstained_correctly": [
+            5,
+            5
+          ],
+          "abstained_wrongly": [
+            1,
+            19
+          ],
+          "no_verdict": [
+            0,
+            24
+          ]
+        },
+        {
+          "answers_correct": [
+            12,
+            19
+          ],
+          "answers_correct_or_partial": [
+            15,
+            19
+          ],
+          "citations_correct": [
+            16,
+            17
+          ],
+          "cites_expected_page": [
+            9,
+            17
+          ],
+          "outdated_rule_warned": [
+            4,
+            5
+          ],
+          "of_which_added_by_code": [
+            0,
+            5
+          ],
+          "false_warnings": [
+            0,
+            14
+          ],
+          "abstained_correctly": [
+            5,
+            5
+          ],
+          "abstained_wrongly": [
+            2,
+            19
+          ],
+          "no_verdict": [
+            0,
+            24
+          ]
+        },
+        {
+          "answers_correct": [
+            11,
+            19
+          ],
+          "answers_correct_or_partial": [
+            15,
+            19
+          ],
+          "citations_correct": [
+            15,
+            17
+          ],
+          "cites_expected_page": [
+            7,
+            17
+          ],
+          "outdated_rule_warned": [
+            4,
+            5
+          ],
+          "of_which_added_by_code": [
+            1,
+            5
+          ],
+          "false_warnings": [
+            0,
+            14
+          ],
+          "abstained_correctly": [
+            5,
+            5
+          ],
+          "abstained_wrongly": [
+            2,
+            19
+          ],
+          "no_verdict": [
+            0,
+            24
+          ]
+        }
+      ]
+    }
+  },
+  "judge_tokens": [
+    238721,
+    24578
+  ]
+}
