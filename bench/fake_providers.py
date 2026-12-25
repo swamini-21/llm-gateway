@@ -25,6 +25,7 @@ MODES = {
     "server_error": "every call fails with 500",
     "rate_limited": "every call fails with 429 and retry-after: 20",
     "hang": "never replies",
+    "some_hang": "30% of calls never get a reply",
 }
 state = {"mode": "healthy", "claude_calls": 0, "ollama_calls": 0}
 FORWARD = os.getenv("CLAUDE_FORWARD") == "1"
@@ -51,7 +52,7 @@ async def control(mode: str):
 async def claude(request: Request):
     state["claude_calls"] += 1
     mode = state["mode"]
-    if mode == "hang":
+    if mode == "hang" or (mode == "some_hang" and rng.random() < 0.30):
         await asyncio.sleep(30)
     if mode == "overloaded" or (mode == "flaky" and rng.random() < 0.30):
         return claude_error(529, "overloaded_error")

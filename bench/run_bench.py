@@ -35,7 +35,7 @@ REDIS_URL = os.getenv("BENCH_REDIS_URL", "redis://127.0.0.1:6379/15")
 LEVELS = [1, 10, 25]  # requests at a time
 TIMEOUT_S = 2.0   # shorter than the 15 s in gateway.yaml, so the timeout case finishes in minutes
 COOLDOWN_S = 5.0  # shorter than the 30 s in gateway.yaml, for the same reason
-OFF = {"window": 1_000_000, "min_calls": 1_000_000}  # never enough calls to judge: circuit breaker off
+OFF = {"window": 1_000_000, "min_calls": 1_000_000, "max_timeouts": 1_000_000}  # never enough calls to judge: circuit breaker off
 
 FULL = "Full gateway"
 SETUPS = {  # name: (route, attempts per target, changes to the circuit breaker)
@@ -238,7 +238,8 @@ def markdown(report: dict) -> str:
         f"- Run {report['run_at']} on {c['machine']}, {c['requests_per_case']} requests per case",
         f"- Simulated main provider answers in {c['main_delay_ms']} ms, simulated backup in {c['backup_delay_ms']} ms",
         f"- Provider timeout {c['provider_timeout_s']:g} s, circuit opens when {c['breaker']['failure_rate']:.0%} of the last "
-        f"{c['breaker']['window']} calls failed (at least {c['breaker']['min_calls']} calls), "
+        f"{c['breaker']['window']} calls failed (at least {c['breaker']['min_calls']} calls) "
+        f"or after {c['breaker']['max_timeouts']} timeouts without a good answer, "
         f"cooldown {c['cooldown_s']:g} s, {c['attempts_per_target']} attempts per provider, {c['workers']} gateway worker",
         "- Closed loop: each simulated user sends the next request when the last one is answered", "",
         "## Full gateway", "",

@@ -105,3 +105,29 @@ def test_a_probe_that_never_reports_back_runs_out():
     assert b.acquire() is None
     clock.now += 1
     assert b.acquire().is_probe
+
+
+def test_a_silent_provider_opens_the_circuit_after_a_few_timeouts():
+    b = play("0" * 20)
+    for _ in range(4):
+        b.failure(b.acquire(), timed_out=True)
+    assert b.state is State.CLOSED
+    b.failure(b.acquire(), timed_out=True)
+    assert b.state is State.OPEN
+
+
+def test_calls_that_started_together_and_time_out_together_are_not_enough():
+    b = play("")
+    permits = [b.acquire() for _ in range(25)]
+    for p in permits[:17]:
+        b.success(p)  # most got an answer while the other 8 were waiting
+    for p in permits[17:]:
+        b.failure(p, timed_out=True)
+    assert b.state is State.CLOSED
+
+
+def test_a_good_answer_restarts_the_timeout_count():
+    b = play("")
+    for ok in [False] * 4 + [True] + [False] * 4:
+        b.success(b.acquire()) if ok else b.failure(b.acquire(), timed_out=True)
+    assert b.state is State.CLOSED

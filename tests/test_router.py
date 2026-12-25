@@ -142,3 +142,11 @@ def test_cancelled_probe_does_not_block_the_circuit():
         assert breaker.acquire().is_probe
 
     asyncio.run(run())
+
+
+def test_only_timeouts_count_as_silence():
+    for kind, opens in ((Kind.TIMEOUT, True), (Kind.SERVER, False)):
+        router, *_ = setup([fail(kind)], breaker={"max_timeouts": 4})
+        ask(router)
+        ask(router)
+        assert (router.breakers["main"].own.state is State.OPEN) == opens

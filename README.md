@@ -14,44 +14,52 @@ At 10 requests at a time:
 |---|---|---|---|---|---|
 | 30% of calls fail | No protection | 67.8% | 79 ms | 116 ms | 500 |
 |  | Retry + fallback | 100% | 68 ms | 514 ms | 632 |
-|  | **Full gateway** | **100%** | 70 ms | 510 ms | 626 |
+|  | **Full gateway** | **100%** | 69 ms | 489 ms | 635 |
 | Full outage (can't connect) | No protection | 0% | 56 ms | 142 ms | 500 |
 |  | Retry + fallback | 100% | 419 ms | 640 ms | 1,000 |
-|  | **Full gateway** | **100%** | 163 ms | 171 ms | 16 |
+|  | **Full gateway** | **100%** | 166 ms | 177 ms | 16 |
 | Provider never replies | No protection | 0% | 2,011 ms | 2,023 ms | 500 |
 |  | Retry + fallback | 100% | 4,429 ms | 4,645 ms | 1,000 |
-|  | **Full gateway** | **100%** | 164 ms | 170 ms | 22 |
+|  | **Full gateway** | **100%** | 167 ms | 178 ms | 11 |
 | Provider answers HTTP 429 | No protection | 0% | 57 ms | 152 ms | 500 |
 |  | Retry + fallback | 100% | 166 ms | 181 ms | 500 |
-|  | **Full gateway** | **100%** | 164 ms | 171 ms | 16 |
+|  | **Full gateway** | **100%** | 166 ms | 176 ms | 16 |
 | Provider answers HTTP 500 | No protection | 0% | 58 ms | 144 ms | 500 |
 |  | Retry + fallback | 100% | 438 ms | 656 ms | 1,000 |
-|  | **Full gateway** | **100%** | 163 ms | 168 ms | 16 |
+|  | **Full gateway** | **100%** | 169 ms | 186 ms | 16 |
 
 - "Full gateway" is retry, fallback and circuit breaker together. It completed 9,000 of 9,000 requests across the 18 cases.
-- **The breaker saves time and calls.** When the provider never replies, the median goes from 4.4 seconds to 0.16, because the gateway stops calling a provider when most of its recent calls failed.
-- **Detection:** at 10 at a time, the circuit opened 0.16 to 0.29 seconds after the first failing request, or 4.2 seconds when the provider never replies, because calls have to time out first. At 1 at a time that last case took 33 seconds.
-- **Recovery:** the main provider was back in use 0.9 to 3.4 seconds after it worked again, with 0 failed requests along the way. This is one measurement per case with a 5 second cooldown. The normal setting is 30 seconds.
+- **The breaker saves time and calls.** When the provider never replies, the median goes from 4.4 seconds to 0.17, because the gateway stops calling a provider that keeps failing.
+- **Detection:** at 10 at a time, the circuit opened 0.26 to 0.30 seconds after the first failing request, or 2.0 seconds when the provider never replies, because calls have to time out first. At 1 at a time that last case took 11 seconds.
+- **Recovery:** the main provider was back in use 0.5 to 3.1 seconds after it worked again, with 0 failed requests along the way. This is one measurement per case with a 5 second cooldown. The normal setting is 30 seconds.
 
 All levels of load, p99, retries and fallbacks are in [`simulated.md`](bench/results/simulated.md), and every single latency is in [`simulated.json`](bench/results/simulated.json).
 
 ### What the benchmark changed
 
-My first circuit breaker opened after 5 failures in a row. The benchmark showed a flaw: with 30% failures at 25 requests at a time, errors came back faster than answers, five arrived in a row, and the circuit opened although the provider mostly worked. It now opens when 75% of the last 20 calls failed, and never before 15 calls.
+My first circuit breaker opened after 5 failures in a row. The benchmark showed a flaw: with 30% failures at 25 requests at a time, errors came back faster than answers, five arrived in a row, and the circuit opened although the provider mostly worked. So I changed the rule: it opens when 75% of the last 20 calls failed, and never before 15 calls.
 
-| Simulated, 25 at a time unless noted | First design | Now |
+| Simulated, 25 at a time unless noted | First design | 75% rule |
 |---|---|---|
 | 30% failures: requests the backup had to answer | 486 of 500 | **53 of 500** |
 | 30% failures: p50 / p95 | 167 / 197 ms | 106 / 574 ms |
 | Normal operation: p50 | 137 ms | 143 ms |
 | Normal operation at 10 at a time: p50 | 68 ms | 68 ms |
-| Provider never replies, 1 at a time: detection | 10.9 s | 33.4 s |
 
-The first four rows are medians of 5 runs per version, alternating on the same machine. The last row is one run each. The price of the new rule is slower detection, and a longer p95 because more requests are retried on the main provider instead of skipping it.
+Medians of 5 runs per version, alternating on the same machine. The price is a longer p95, because more requests are retried on the main provider instead of skipping it.
+
+The 75% rule alone was slow to notice a provider that never replies, because every failed call waits for its timeout. So 5 timeouts also open the circuit, but only if no good answer arrived since those calls began.
+
+| Simulated, provider never replies | 75% rule only | With the timeout rule |
+|---|---|---|
+| Detection, 1 at a time | 33.1 s | **10.8 s** |
+| Detection, 10 at a time | 4.3 s | **2.0 s** |
+
+Medians of 3 runs per version. Normal requests were equally fast with and without the timeout rule. Absolute times differ between tables, because the test machine was slower in some runs. All runs are in [`breaker_comparison.json`](bench/results/breaker_comparison.json).
 
 ### With real models
 
-20 short questions, one at a time, on a laptop with an RTX 4060. Only the Claude outage is simulated. Measured on December 24, before the shared circuits, the new budget storage and the failure-rate breaker were added. With today's settings, the circuit would open after about 15 calls instead of 5.
+20 short questions, one at a time, on a laptop with an RTX 4060. Only the Claude outage is simulated. Measured on December 24, before the shared circuits, the new budget storage and the failure-rate breaker were added. With today's settings, the circuit would open after about 15 failed calls instead of 5.
 
 | | Claude healthy | Claude down, OpenAI answers | Claude down, local model answers |
 |---|---|---|---|
@@ -63,15 +71,24 @@ The first four rows are medians of 5 runs per version, alternating on the same m
 
 ### Is the backup good enough?
 
-An answer is not always a good answer. I ran the 51 dev questions of my [compliance RAG](https://github.com/swamini-21/compliance-rag) with only each backup model:
+A completed request is not always a good answer. So I also tested answer quality with real models: the locked 24-question test set of my [compliance RAG](https://github.com/swamini-21/compliance-rag), three runs per route. The set was never used for tuning. Claude Sonnet graded the answers.
 
-| | Claude Haiku 5.5 (3 runs) | OpenAI GPT-6 Luna (1 run) | Local Qwen 3.5 4B (1 run) |
-|---|---|---|---|
-| Fully correct | 75.0% | 60.0% | 65.0% |
-| Warned about rules no longer in effect | 100% | 80% (90% with a code check) | **30%** |
-| Said "I don't know" when it should | 100% | 91% | **45%** |
+| | Main route (Claude Haiku 5.5) | Fallback route (OpenAI GPT-6 Luna) |
+|---|---|---|
+| Answers fully correct | 68.4% (39 of 57) | 61.4% (35 of 57) |
+| Answers correct or partly correct | 78.9% | 78.9% |
+| Citations correct (the cited text supports the claims) | 88.5% (46 of 52) | 88.5% (46 of 52) |
+| Warned about outdated rules | 80% (12 of 15) | 80% (12 of 15), one of them added by the RAG's code check |
+| Said "I don't know" when it should | 100% (15 of 15) | 100% (15 of 15) |
+| Said "I don't know" when it should not | 8.8% (5 of 57) | 8.8% (5 of 57) |
+| Estimated cost of 72 answers | $0.036 | $0.018 |
 
-These are single runs on dev questions. A stricter test, three runs per route on a locked 24-question set, is built (`bench/quality.py`) but **has not been run yet**.
+- **The backup came close to Claude.** The gap is 4 answers of 57 and comes from two questions, so this test is too small to prove that either model is better.
+- **The rest of the errors are shared.** Every incorrect answer, for both models, was on the same four questions, and in all four the search step had not found the expected source. A stronger backup model would not fix those.
+
+All answers, grades and reasons are in [`bench/results/quality`](bench/results/quality/quality.md).
+
+I also tried a small local model, Qwen 3.5 4B, on the RAG's 51 dev questions (one run). It warned about outdated rules only 30% of the time and said "I don't know" when it should only 45% of the time, against 100% for Claude.
 
 So the backup is a choice per app. The compliance RAG uses Claude, then OpenAI, and never the local model. Its code also adds a missing warning, and it tells the user when a backup answered. Details are in the RAG's [evaluation](https://github.com/swamini-21/compliance-rag/blob/main/docs/EVALUATION.md#backup-model-check-llm-gateway).
 
@@ -94,7 +111,7 @@ flowchart LR
 
 1. **Retry.** Timeouts, connection errors, rate limits and server errors are tried once more after a short random wait. If the provider asks for a long wait, the gateway uses the backup right away.
 2. **Fallback.** If Claude still fails, the next model in the route answers. The response says which model answered, so an app can tell its users.
-3. **Circuit breaker.** When 75% of the last 20 calls to a model failed, it is skipped for 30 seconds. Then one request tests it. All gateway workers share this through Redis.
+3. **Circuit breaker.** A model is skipped for 30 seconds when 75% of its last 20 calls failed, or after 5 timeouts with no good answer in between. Then one request tests it. All gateway workers share this through Redis.
 4. **Limits.** Each app has a requests-per-minute limit and a daily budget. The most a request could cost is reserved before the call and corrected afterwards. Both still hold when Redis is down.
 5. **Log and metrics.** Tokens, cost, timing and every attempt are saved and exported to Prometheus. Prompts and answers are not.
 
@@ -194,7 +211,8 @@ The quality test needs the [compliance RAG](https://github.com/swamini-21/compli
 ## Limitations
 
 - Text only. Streaming and tool calls are refused with a clear error.
-- The circuit needs about 15 failed calls to notice an outage. With little traffic and a provider that never replies, that takes a while: each call waits for its full timeout.
+- The circuit needs 5 timeouts, or about 15 other errors, to notice an outage. With a 15 second timeout and one request at a time, that can take over a minute.
+- If 30% of calls never get a reply at 25 at a time, the circuit still opens although the provider partly works, because the waiting calls pile up and time out together (backup answered 416 of 500, about the same with and without the timeout rule). At 10 at a time it stayed closed.
 - Backup answers can be weaker (measured above). Test each app before turning fallback on.
 - All workers must run on one machine, because budgets are in SQLite. Several machines would need PostgreSQL.
 - When Redis stops, workers can't see each other's requests. With several workers, an app can pass its requests-per-minute limit in that one minute. With one worker it can't.

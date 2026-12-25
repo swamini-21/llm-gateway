@@ -183,7 +183,7 @@ def markdown(report: dict) -> str:
     lines = ["# Quality of the main and the fallback route", "",
              f"Real models, {report['questions']} questions of the compliance RAG project's {report['split']} set, "
              f"{report['runs']} runs per route. Run {report['run_at']}.",
-             f"Graded by {JUDGE}. The set was not used for tuning.", "",
+             f"Graded by {JUDGE}." + (" The set was not used for tuning." if report["split"] == "test" else " A rehearsal, not a result."), "",
              "| | " + " | ".join(f"{name} (`{ROUTES[name]}`)" for name in routes) + " |",
              "|---|" + "---|" * len(routes)]
     lines += [f"| {label} | " + " | ".join(cell(routes[r]["runs"], key) for r in routes) + " |" for key, label in ROWS.items()]

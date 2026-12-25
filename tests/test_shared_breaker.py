@@ -61,11 +61,26 @@ def test_results_of_all_workers_count_together(check):
     check(t)
 
 
+def vars_of(b):
+    return b.own.recent, b.own.answers, b.own.silent
+
+
+def test_timeouts_of_all_workers_count_together(monkeypatch):
+    async def t(a, b, clock, _):
+        for w in (a, b, a, b):
+            await w.failure(await w.acquire(), timed_out=True)
+        assert await a.state() is State.CLOSED
+        await a.failure(await a.acquire(), timed_out=True)
+        assert await b.state() is State.OPEN
+    monkeypatch.setitem(globals(), "SETTINGS", Breaker(cooldown_s=COOLDOWN))
+    run(t, 2, monkeypatch)
+
+
 @pytest.mark.parametrize("seed", range(20))
 def test_redis_and_memory_follow_the_same_rules(monkeypatch, seed):
     """Random calls against both versions. They must agree after every step."""
     rng = random.Random(seed)
-    settings = Breaker(window=6, min_calls=4, failure_rate=0.7, cooldown_s=COOLDOWN)
+    settings = Breaker(window=6, min_calls=5, failure_rate=0.9, max_timeouts=3, cooldown_s=COOLDOWN)
 
     async def main():
         clock = Clock()
@@ -85,13 +100,13 @@ def test_redis_and_memory_follow_the_same_rules(monkeypatch, seed):
                 pair, since = held.pop(rng.randrange(len(held)))
                 if pair[0].is_probe and clock.now - since >= LEASE:
                     continue  # expired test calls can't happen: the timeout ends them first
-                result = rng.choice(["success", "failure", "failure", "abandon"])
+                result = rng.choice(["success", "failure", "timeout", "timeout", "abandon"])
                 for b, p in zip(both, pair):
-                    await getattr(b, result)(p)
+                    await (b.failure(p, timed_out=True) if result == "timeout" else getattr(b, result)(p))
             else:
                 clock.now += rng.choice([1, 5, COOLDOWN])
             assert await both[0].state() == await both[1].state()
-            assert both[0].own.recent == both[1].own.recent
+            assert vars_of(both[0]) == vars_of(both[1])
         await client.aclose()
     asyncio.run(main())
 

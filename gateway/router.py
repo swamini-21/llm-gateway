@@ -88,7 +88,7 @@ class Router:
                     if is_first:
                         raise RequestRejected(str(e), attempts) from e
                     return None
-                await breaker.failure(permit)
+                await breaker.failure(permit, timed_out=e.kind is Kind.TIMEOUT)
                 if e.kind not in RETRYABLE or n == retry.max_attempts:
                     return None
                 wait = self._wait_before_retry(n, e.retry_after)

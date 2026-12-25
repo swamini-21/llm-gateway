@@ -59,7 +59,9 @@ Why the gateway works the way it does, file by file.
 | **20 / 15 / 75%** | **1% / 1% / 0%** | **15** |
 | 30 / 15 / 70% | 0% / 0% / 0% | 21 |
 
-The price is slower detection: about 15 failed calls instead of 5. That matters most when traffic is low and the provider doesn't reply at all, because each of those calls waits for the full timeout.
+The price is slower detection: about 15 failed calls instead of 5.
+
+**Timeouts have their own rule.** Waiting for 15 calls is too slow when each one waits for the full timeout, so 5 timeouts open the circuit too. Counting timeouts "in a row" would bring back the old flaw: calls that start together also time out together. So a timeout counts only if no good answer arrived since that call began. An answer in the meantime proves that the provider works, and it sets the count back to zero.
 
 **Redis steps are Lua scripts.** "Read the count, compare, add one" in separate steps lets two simultaneous requests both take the last slot. Redis runs a script as one step, so that can't happen.
 
