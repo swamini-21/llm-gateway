@@ -42,5 +42,7 @@ retry:
   deadline_s: 60                # whole request, all targets together
 
 breaker:
-  failure_threshold: 5          # failures in a row before the circuit opens
+  window: 20                    # judge a target by its last 20 calls
+  min_calls: 15                 # but not before there are 15
+  failure_rate: 0.75            # open the circuit when at least 75% of them failed
   cooldown_s: 30

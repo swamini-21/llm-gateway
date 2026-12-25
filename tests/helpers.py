@@ -49,6 +49,6 @@ def make_config(**overrides) -> Config:
         },
         "routes": {"default": ["main", "backup"], "main-only": ["main"]},
         "retry": {"max_attempts": 2, "backoff_base_s": 0.5, "backoff_max_s": 4, "deadline_s": 60},
-        "breaker": {"failure_threshold": 3, "cooldown_s": 30},
+        "breaker": {"window": 4, "min_calls": 3, "failure_rate": 0.75, "cooldown_s": 30},
     }
     return Config.model_validate(base | overrides)

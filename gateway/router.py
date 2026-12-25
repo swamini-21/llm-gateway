@@ -49,8 +49,7 @@ class Router:
         self.providers = providers
         self.clock, self.sleep, self.rand = clock, sleep, rand
         self.breakers = {
-            name: make_breaker(name, config.breaker.failure_threshold, config.breaker.cooldown_s,
-                               target.timeout_s, shared, clock)
+            name: make_breaker(name, config.breaker, target.timeout_s, shared, clock)
             for name, target in config.targets.items()
         }
 

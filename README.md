@@ -12,33 +12,46 @@ At 10 requests at a time:
 
 | Failure | Setup | Completed | p50 | p95 | Calls sent to the broken provider |
 |---|---|---|---|---|---|
-| 30% of calls fail | No protection | 67.8% | 76 ms | 102 ms | 500 |
-|  | Retry + fallback | 100% | 69 ms | 483 ms | 630 |
-|  | **Full gateway** | **100%** | 66 ms | 512 ms | 628 |
-| Full outage (can't connect) | No protection | 0% | 48 ms | 133 ms | 500 |
-|  | Retry + fallback | 100% | 416 ms | 648 ms | 1,000 |
-|  | **Full gateway** | **100%** | 163 ms | 169 ms | 10 |
-| Provider never replies | No protection | 0% | 2,012 ms | 2,021 ms | 500 |
-|  | Retry + fallback | 100% | 4,432 ms | 4,646 ms | 1,000 |
-|  | **Full gateway** | **100%** | 164 ms | 174 ms | 11 |
-| Provider answers HTTP 429 | No protection | 0% | 75 ms | 185 ms | 500 |
-|  | Retry + fallback | 100% | 176 ms | 234 ms | 500 |
-|  | **Full gateway** | **100%** | 164 ms | 172 ms | 11 |
-| Provider answers HTTP 500 | No protection | 0% | 71 ms | 178 ms | 500 |
-|  | Retry + fallback | 100% | 422 ms | 637 ms | 1,000 |
-|  | **Full gateway** | **100%** | 164 ms | 170 ms | 8 |
+| 30% of calls fail | No protection | 67.8% | 79 ms | 116 ms | 500 |
+|  | Retry + fallback | 100% | 68 ms | 514 ms | 632 |
+|  | **Full gateway** | **100%** | 70 ms | 510 ms | 626 |
+| Full outage (can't connect) | No protection | 0% | 56 ms | 142 ms | 500 |
+|  | Retry + fallback | 100% | 419 ms | 640 ms | 1,000 |
+|  | **Full gateway** | **100%** | 163 ms | 171 ms | 16 |
+| Provider never replies | No protection | 0% | 2,011 ms | 2,023 ms | 500 |
+|  | Retry + fallback | 100% | 4,429 ms | 4,645 ms | 1,000 |
+|  | **Full gateway** | **100%** | 164 ms | 170 ms | 22 |
+| Provider answers HTTP 429 | No protection | 0% | 57 ms | 152 ms | 500 |
+|  | Retry + fallback | 100% | 166 ms | 181 ms | 500 |
+|  | **Full gateway** | **100%** | 164 ms | 171 ms | 16 |
+| Provider answers HTTP 500 | No protection | 0% | 58 ms | 144 ms | 500 |
+|  | Retry + fallback | 100% | 438 ms | 656 ms | 1,000 |
+|  | **Full gateway** | **100%** | 163 ms | 168 ms | 16 |
 
-- "Full gateway" is retry, fallback and circuit breaker together. It completed all 9,000 requests across the 18 cases.
-- **The breaker saves time and calls.** When the provider never replies, it turns a 4.4 second median into 0.16 seconds, because after 5 failures the gateway stops calling that provider.
-- **Detection:** at 10 at a time, the circuit opened 0.03 to 0.07 seconds after the first failing request, or 2.03 seconds when the provider never replies, because the first calls have to time out. At 1 at a time that last case took 10.9 seconds.
-- **Recovery:** the main provider was back in use 0.39 to 4.6 seconds after it worked again, with 0 failed requests along the way. This is one measurement per case with a 5 second cooldown. The normal setting is 30 seconds.
-- **A weakness it found:** with 30% failures at 25 at a time, the circuit opened after 0.12 seconds and the backup answered 484 of 500 requests, although the main provider still worked most of the time. Errors come back faster than answers, so five of them can arrive in a row by chance. A breaker that looks at the failure rate would handle this better.
+- "Full gateway" is retry, fallback and circuit breaker together. It completed 9,000 of 9,000 requests across the 18 cases.
+- **The breaker saves time and calls.** When the provider never replies, the median goes from 4.4 seconds to 0.16, because the gateway stops calling a provider when most of its recent calls failed.
+- **Detection:** at 10 at a time, the circuit opened 0.16 to 0.29 seconds after the first failing request, or 4.2 seconds when the provider never replies, because calls have to time out first. At 1 at a time that last case took 33 seconds.
+- **Recovery:** the main provider was back in use 0.9 to 3.4 seconds after it worked again, with 0 failed requests along the way. This is one measurement per case with a 5 second cooldown. The normal setting is 30 seconds.
 
 All levels of load, p99, retries and fallbacks are in [`simulated.md`](bench/results/simulated.md), and every single latency is in [`simulated.json`](bench/results/simulated.json).
 
+### What the benchmark changed
+
+My first circuit breaker opened after 5 failures in a row. The benchmark showed a flaw: with 30% failures at 25 requests at a time, errors came back faster than answers, five arrived in a row, and the circuit opened although the provider mostly worked. It now opens when 75% of the last 20 calls failed, and never before 15 calls.
+
+| Simulated, 25 at a time unless noted | First design | Now |
+|---|---|---|
+| 30% failures: requests the backup had to answer | 486 of 500 | **53 of 500** |
+| 30% failures: p50 / p95 | 167 / 197 ms | 106 / 574 ms |
+| Normal operation: p50 | 137 ms | 143 ms |
+| Normal operation at 10 at a time: p50 | 68 ms | 68 ms |
+| Provider never replies, 1 at a time: detection | 10.9 s | 33.4 s |
+
+The first four rows are medians of 5 runs per version, alternating on the same machine. The last row is one run each. The price of the new rule is slower detection, and a longer p95 because more requests are retried on the main provider instead of skipping it.
+
 ### With real models
 
-20 short questions, one at a time, on a laptop with an RTX 4060. Only the Claude outage is simulated. Measured on December 24, before the shared circuits and the new budget storage were added.
+20 short questions, one at a time, on a laptop with an RTX 4060. Only the Claude outage is simulated. Measured on December 24, before the shared circuits, the new budget storage and the failure-rate breaker were added. With today's settings, the circuit would open after about 15 calls instead of 5.
 
 | | Claude healthy | Claude down, OpenAI answers | Claude down, local model answers |
 |---|---|---|---|
@@ -81,7 +94,7 @@ flowchart LR
 
 1. **Retry.** Timeouts, connection errors, rate limits and server errors are tried once more after a short random wait. If the provider asks for a long wait, the gateway uses the backup right away.
 2. **Fallback.** If Claude still fails, the next model in the route answers. The response says which model answered, so an app can tell its users.
-3. **Circuit breaker.** After 5 failures in a row, a model is skipped for 30 seconds. Then one request tests it. All gateway workers share this through Redis.
+3. **Circuit breaker.** When 75% of the last 20 calls to a model failed, it is skipped for 30 seconds. Then one request tests it. All gateway workers share this through Redis.
 4. **Limits.** Each app has a requests-per-minute limit and a daily budget. The most a request could cost is reserved before the call and corrected afterwards. Both still hold when Redis is down.
 5. **Log and metrics.** Tokens, cost, timing and every attempt are saved and exported to Prometheus. Prompts and answers are not.
 
@@ -163,7 +176,8 @@ pip install -r requirements-dev.txt
 python -m pytest                      # free, no API key, never calls a real model
 docker compose up -d redis
 python -m bench.run_bench --quick     # about 4 minutes, checks that the benchmark runs
-python -m bench.run_bench             # the simulated results above, about 23 minutes, free
+python -m bench.run_bench             # the simulated results above, about 24 minutes, free
+python -m bench.breaker_settings      # how the circuit settings were chosen, 20 seconds
 ```
 
 Two tests in `tests/test_workers.py` need a `redis-server` program and are skipped on Windows. GitHub Actions runs them.
@@ -180,7 +194,7 @@ The quality test needs the [compliance RAG](https://github.com/swamini-21/compli
 ## Limitations
 
 - Text only. Streaming and tool calls are refused with a clear error.
-- The circuit counts failures in a row. Under heavy load, partial failures can open it too early (measured above).
+- The circuit needs about 15 failed calls to notice an outage. With little traffic and a provider that never replies, that takes a while: each call waits for its full timeout.
 - Backup answers can be weaker (measured above). Test each app before turning fallback on.
 - All workers must run on one machine, because budgets are in SQLite. Several machines would need PostgreSQL.
 - When Redis stops, workers can't see each other's requests. With several workers, an app can pass its requests-per-minute limit in that one minute. With one worker it can't.

@@ -104,7 +104,7 @@ def test_budget_holds_with_three_workers_while_redis_is_killed_and_restarted(sys
 
 
 def test_workers_share_circuit_rate_limit_and_metrics(system):
-    store, running = system(3, breaker={"failure_threshold": 5, "cooldown_s": 60})
+    store, running = system(3, breaker={"window": 5, "min_calls": 5, "failure_rate": 1, "cooldown_s": 60})
     limited = store.create_app("limited", 10, 1.0)
     results = ask_many(limited, 40)
     assert results.count((200, None)) == 10

@@ -1,8 +1,11 @@
 """Circuit breaker: stop calling a provider that keeps failing, then test it again later.
 
-    CLOSED     normal, calls go through. Too many failures in a row -> OPEN
+    CLOSED     normal, calls go through. Most of the recent calls failed -> OPEN
     OPEN       calls are skipped. After the cooldown -> HALF_OPEN
     HALF_OPEN  one test call goes through. It works -> CLOSED, it fails -> OPEN
+
+"Most" is a share of the last calls, not a number of failures in a row. Under load, errors come
+back faster than answers, so several can arrive in a row while the provider mostly works.
 
 This is the in-memory version. shared_breaker.py shares the same rules between workers.
 """
@@ -25,14 +28,16 @@ class Permit:
 
 class CircuitBreaker:
     # No lock needed: asyncio runs one piece of code at a time, and nothing here awaits.
-    def __init__(self, failure_threshold: int, cooldown_s: float, clock=time.monotonic,
+    def __init__(self, window: int, min_calls: int, failure_rate: float, cooldown_s: float, clock=time.monotonic,
                  lease_s: float = float("inf")):
-        self.failure_threshold = failure_threshold
+        self.window = window              # how many results to remember
+        self.min_calls = min_calls        # don't judge a provider on fewer results than this
+        self.failure_rate = failure_rate  # open when at least this share of them failed
         self.cooldown_s = cooldown_s
         self.clock = clock
         self.lease_s = lease_s  # how long a test call may take before another request may test
         self.state = State.CLOSED
-        self.failures = 0
+        self.recent = ""  # last results, newest at the end: 1 failed, 0 worked
         self.opened_at = 0.0
         self.probe_until = 0.0
 
@@ -49,17 +54,19 @@ class CircuitBreaker:
         return None  # still cooling down, or another request is already testing it
 
     def success(self, permit: Permit):
-        if permit.is_probe or self.state is State.CLOSED:
-            self.state = State.CLOSED
-            self.failures = 0
+        if permit.is_probe:
+            self.state = State.CLOSED  # with an empty memory, see _open
+        elif self.state is State.CLOSED:
+            self._remember("0")
 
     def failure(self, permit: Permit):
         # Results from calls that started before the breaker opened arrive late. Ignore them.
         if permit.is_probe:
             self._open()
         elif self.state is State.CLOSED:
-            self.failures += 1
-            if self.failures >= self.failure_threshold:
+            self._remember("1")
+            calls, failed = len(self.recent), self.recent.count("1")
+            if calls >= self.min_calls and failed >= self.failure_rate * calls:
                 self._open()
 
     def abandon(self, permit: Permit):
@@ -67,9 +74,9 @@ class CircuitBreaker:
         if permit.is_probe:
             self.state = State.OPEN  # the cooldown already passed, so the next call is a probe
 
-    def copy(self, state: State, failures: int, wait_s: float):
+    def copy(self, state: State, recent: str, wait_s: float):
         """Take over the shared state, so this worker can carry on alone if Redis fails."""
-        self.state, self.failures = state, failures
+        self.state, self.recent = state, recent
         if state is State.OPEN:
             self.opened_at = self.clock() + wait_s - self.cooldown_s
         elif state is State.HALF_OPEN:
@@ -80,7 +87,10 @@ class CircuitBreaker:
             return 0.0
         return max(0.0, self.opened_at + self.cooldown_s - self.clock())
 
+    def _remember(self, result: str):
+        self.recent = (self.recent + result)[-self.window:]
+
     def _open(self):
         self.state = State.OPEN
         self.opened_at = self.clock()
-        self.failures = 0
+        self.recent = ""

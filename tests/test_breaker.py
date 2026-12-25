@@ -4,23 +4,51 @@ from .helpers import Clock
 
 
 def opened(clock):
-    b = CircuitBreaker(3, 30, clock)
+    b = CircuitBreaker(4, 3, 0.75, 30, clock)
     for _ in range(3):
         b.failure(b.acquire())
     return b
 
 
-def test_opens_after_failures_in_a_row():
-    b = opened(Clock())
+def play(results, window=20, min_calls=15, failure_rate=0.75):
+    """1 is a failed call, 0 one that worked."""
+    b = CircuitBreaker(window, min_calls, failure_rate, 30, Clock())
+    for r in results:
+        permit = b.acquire()
+        if permit is None:
+            return b
+        b.failure(permit) if r == "1" else b.success(permit)
+    return b
+
+
+def test_opens_when_the_minimum_number_of_calls_all_failed():
+    assert play("1" * 14).state is State.CLOSED
+    b = play("1" * 15)
     assert b.state is State.OPEN
     assert b.acquire() is None
 
 
-def test_a_success_resets_the_count():
-    b = CircuitBreaker(3, 30, Clock())
-    for ok in (False, False, True, False, False):
-        permit = b.acquire()
-        b.success(permit) if ok else b.failure(permit)
+def test_opens_at_the_failure_rate_and_not_below():
+    assert play("0" * 5 + "1" * 14).state is State.CLOSED  # 14 of 19
+    assert play("0" * 5 + "1" * 15).state is State.OPEN    # 15 of 20 is 75%
+
+
+def test_failures_in_a_row_are_not_enough():
+    # Under load, errors overtake slower answers. The first design opened here after 5.
+    assert play("1" * 8 + "0" * 17).state is State.CLOSED
+
+
+def test_only_the_last_calls_count():
+    assert play("0" * 1000 + "1" * 15).state is State.OPEN
+    assert play("1" * 14 + "0" * 20 + "1" * 14).state is State.CLOSED
+
+
+def test_memory_starts_empty_after_recovery():
+    b = play("1" * 15)
+    b.clock.now += 30
+    b.success(b.acquire())
+    for _ in range(14):
+        b.failure(b.acquire())
     assert b.state is State.CLOSED
 
 
@@ -56,7 +84,7 @@ def test_cancelled_probe_lets_the_next_request_test():
 
 def test_late_results_do_not_change_an_open_breaker():
     clock = Clock()
-    b = CircuitBreaker(3, 30, clock)
+    b = CircuitBreaker(4, 3, 0.75, 30, clock)
     slow_ok, slow_bad = b.acquire(), b.acquire()
     for _ in range(3):
         b.failure(b.acquire())
@@ -69,7 +97,7 @@ def test_late_results_do_not_change_an_open_breaker():
 
 def test_a_probe_that_never_reports_back_runs_out():
     clock = Clock()
-    b = CircuitBreaker(1, 30, clock, lease_s=12)
+    b = CircuitBreaker(1, 1, 1, 30, clock, lease_s=12)
     b.failure(b.acquire())
     clock.now += 30
     assert b.acquire().is_probe

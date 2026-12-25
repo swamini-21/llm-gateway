@@ -59,7 +59,7 @@ def test_bad_request_is_returned_to_the_caller():
     with pytest.raises(RequestRejected):
         ask(router)
     assert backup.calls == 0
-    assert router.breakers["main"].own.failures == 0
+    assert router.breakers["main"].own.recent == "0"
 
 
 def test_bad_request_on_the_backup_does_not_blame_the_caller():
@@ -102,7 +102,7 @@ def test_everything_down():
 
 def test_deadline_stops_the_chain():
     retry = {"max_attempts": 5, "backoff_base_s": 4, "backoff_max_s": 4, "deadline_s": 10}
-    router, main, _, clock = setup([fail()], retry=retry, breaker={"failure_threshold": 99, "cooldown_s": 30})
+    router, main, _, clock = setup([fail()], retry=retry, breaker={"window": 99, "min_calls": 99})
     ask(router)
     assert clock.sleeps == [4, 4]  # a third wait would pass the deadline, so it moves on
     assert main.calls == 3

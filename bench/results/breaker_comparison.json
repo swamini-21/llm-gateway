@@ -1,0 +1,306 @@
+{
+ "providers": "SIMULATED",
+ "how": "old and new version alternated 5 times on the same machine, 500 requests per run",
+ "runs": [
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "flaky",
+   "concurrency": 25,
+   "p50_ms": 102,
+   "p95_ms": 574,
+   "throughput_rps": 119.9,
+   "answered_by_backup": 53,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "flaky",
+   "concurrency": 25,
+   "p50_ms": 106,
+   "p95_ms": 572,
+   "throughput_rps": 115.7,
+   "answered_by_backup": 52,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "flaky",
+   "concurrency": 25,
+   "p50_ms": 115,
+   "p95_ms": 575,
+   "throughput_rps": 111.9,
+   "answered_by_backup": 54,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "flaky",
+   "concurrency": 25,
+   "p50_ms": 117,
+   "p95_ms": 574,
+   "throughput_rps": 111.5,
+   "answered_by_backup": 54,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "flaky",
+   "concurrency": 25,
+   "p50_ms": 95,
+   "p95_ms": 564,
+   "throughput_rps": 121.4,
+   "answered_by_backup": 46,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "healthy",
+   "concurrency": 10,
+   "p50_ms": 66,
+   "p95_ms": 80,
+   "throughput_rps": 146.4,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "healthy",
+   "concurrency": 10,
+   "p50_ms": 68,
+   "p95_ms": 77,
+   "throughput_rps": 144.0,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "healthy",
+   "concurrency": 10,
+   "p50_ms": 68,
+   "p95_ms": 79,
+   "throughput_rps": 143.6,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "healthy",
+   "concurrency": 10,
+   "p50_ms": 69,
+   "p95_ms": 83,
+   "throughput_rps": 140.1,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "healthy",
+   "concurrency": 10,
+   "p50_ms": 71,
+   "p95_ms": 113,
+   "throughput_rps": 128.8,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "healthy",
+   "concurrency": 25,
+   "p50_ms": 142,
+   "p95_ms": 248,
+   "throughput_rps": 155.3,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "healthy",
+   "concurrency": 25,
+   "p50_ms": 142,
+   "p95_ms": 248,
+   "throughput_rps": 155.4,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "healthy",
+   "concurrency": 25,
+   "p50_ms": 143,
+   "p95_ms": 265,
+   "throughput_rps": 152.4,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "healthy",
+   "concurrency": 25,
+   "p50_ms": 144,
+   "p95_ms": 247,
+   "throughput_rps": 152.8,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "75% of the last 20 calls",
+   "scenario": "healthy",
+   "concurrency": 25,
+   "p50_ms": 147,
+   "p95_ms": 253,
+   "throughput_rps": 149.9,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "flaky",
+   "concurrency": 25,
+   "p50_ms": 165,
+   "p95_ms": 197,
+   "throughput_rps": 139.4,
+   "answered_by_backup": 487,
+   "detection_s": 0.129
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "flaky",
+   "concurrency": 25,
+   "p50_ms": 166,
+   "p95_ms": 188,
+   "throughput_rps": 138.5,
+   "answered_by_backup": 486,
+   "detection_s": 0.121
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "flaky",
+   "concurrency": 25,
+   "p50_ms": 167,
+   "p95_ms": 189,
+   "throughput_rps": 137.9,
+   "answered_by_backup": 487,
+   "detection_s": 0.123
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "flaky",
+   "concurrency": 25,
+   "p50_ms": 167,
+   "p95_ms": 198,
+   "throughput_rps": 136.3,
+   "answered_by_backup": 486,
+   "detection_s": 0.13
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "flaky",
+   "concurrency": 25,
+   "p50_ms": 168,
+   "p95_ms": 197,
+   "throughput_rps": 136.9,
+   "answered_by_backup": 486,
+   "detection_s": 0.144
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "healthy",
+   "concurrency": 10,
+   "p50_ms": 66,
+   "p95_ms": 74,
+   "throughput_rps": 147.5,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "healthy",
+   "concurrency": 10,
+   "p50_ms": 66,
+   "p95_ms": 74,
+   "throughput_rps": 148.3,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "healthy",
+   "concurrency": 10,
+   "p50_ms": 68,
+   "p95_ms": 77,
+   "throughput_rps": 143.5,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "healthy",
+   "concurrency": 10,
+   "p50_ms": 69,
+   "p95_ms": 88,
+   "throughput_rps": 137.8,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "healthy",
+   "concurrency": 10,
+   "p50_ms": 72,
+   "p95_ms": 122,
+   "throughput_rps": 126.1,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "healthy",
+   "concurrency": 25,
+   "p50_ms": 135,
+   "p95_ms": 219,
+   "throughput_rps": 162.5,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "healthy",
+   "concurrency": 25,
+   "p50_ms": 135,
+   "p95_ms": 231,
+   "throughput_rps": 164.4,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "healthy",
+   "concurrency": 25,
+   "p50_ms": 137,
+   "p95_ms": 228,
+   "throughput_rps": 160.1,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "healthy",
+   "concurrency": 25,
+   "p50_ms": 140,
+   "p95_ms": 247,
+   "throughput_rps": 158.7,
+   "answered_by_backup": 0,
+   "detection_s": null
+  },
+  {
+   "design": "5 failures in a row",
+   "scenario": "healthy",
+   "concurrency": 25,
+   "p50_ms": 144,
+   "p95_ms": 237,
+   "throughput_rps": 155.8,
+   "answered_by_backup": 0,
+   "detection_s": null
+  }
+ ]
+}

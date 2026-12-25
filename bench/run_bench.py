@@ -35,14 +35,14 @@ REDIS_URL = os.getenv("BENCH_REDIS_URL", "redis://127.0.0.1:6379/15")
 LEVELS = [1, 10, 25]  # requests at a time
 TIMEOUT_S = 2.0   # shorter than the 15 s in gateway.yaml, so the timeout case finishes in minutes
 COOLDOWN_S = 5.0  # shorter than the 30 s in gateway.yaml, for the same reason
-OFF = 1_000_000   # a failure threshold that is never reached: circuit breaker off
+OFF = {"window": 1_000_000, "min_calls": 1_000_000}  # never enough calls to judge: circuit breaker off
 
 FULL = "Full gateway"
-SETUPS = {  # name: (route, attempts per target, failures before the circuit opens)
+SETUPS = {  # name: (route, attempts per target, changes to the circuit breaker)
     "No protection": ("claude-only", 1, OFF),
     "Retry": ("claude-only", 2, OFF),
     "Retry + fallback": ("default", 2, OFF),
-    FULL: ("default", 2, 5),
+    FULL: ("default", 2, {}),
 }
 SCENARIOS = {  # mode of the fake provider: label
     "healthy": "Normal operation",
@@ -54,12 +54,12 @@ SCENARIOS = {  # mode of the fake provider: label
 }
 
 
-def write_config(folder: str, attempts: int, threshold: int) -> str:
+def write_config(folder: str, attempts: int, breaker: dict) -> str:
     config = yaml.safe_load(Path("gateway.yaml").read_text(encoding="utf-8"))
     config["targets"]["claude-haiku"]["timeout_s"] = TIMEOUT_S
     config["routes"]["default"] = ["claude-haiku", "local-qwen"]  # only these two are simulated
     config["retry"]["max_attempts"] = attempts
-    config["breaker"] = {"failure_threshold": threshold, "cooldown_s": COOLDOWN_S}
+    config["breaker"] |= {"cooldown_s": COOLDOWN_S} | breaker
     path = Path(folder) / "gateway.yaml"
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     return str(path)
@@ -186,10 +186,10 @@ class Bench:
                 "failed_during_recovery": sum(not r["ok"] for r in results)}
 
     async def case(self, setup, scenario, concurrency) -> dict:
-        route, attempts, threshold = SETUPS[setup]
+        route, attempts, breaker = SETUPS[setup]
         await forget_circuits()
         gateway = start_gateway({
-            "GATEWAY_CONFIG": write_config(self.folder, attempts, threshold), "GATEWAY_DB": self.store.path,
+            "GATEWAY_CONFIG": write_config(self.folder, attempts, breaker), "GATEWAY_DB": self.store.path,
             "ANTHROPIC_API_KEY": "fake", "ANTHROPIC_BASE_URL": f"{FAKE}/claude",
             "OLLAMA_URL": f"{FAKE_BACKUP}/ollama"}, self.logfile)
         try:
@@ -237,7 +237,8 @@ def markdown(report: dict) -> str:
         '"Completed" means the app received an HTTP 200 answer. It does not mean the answer was correct.', "",
         f"- Run {report['run_at']} on {c['machine']}, {c['requests_per_case']} requests per case",
         f"- Simulated main provider answers in {c['main_delay_ms']} ms, simulated backup in {c['backup_delay_ms']} ms",
-        f"- Provider timeout {c['provider_timeout_s']:g} s, circuit opens after {c['failure_threshold']} failures in a row, "
+        f"- Provider timeout {c['provider_timeout_s']:g} s, circuit opens when {c['breaker']['failure_rate']:.0%} of the last "
+        f"{c['breaker']['window']} calls failed (at least {c['breaker']['min_calls']} calls), "
         f"cooldown {c['cooldown_s']:g} s, {c['attempts_per_target']} attempts per provider, {c['workers']} gateway worker",
         "- Closed loop: each simulated user sends the next request when the last one is answered", "",
         "## Full gateway", "",
@@ -298,7 +299,7 @@ async def main(n: int):
         "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "providers": "SIMULATED",
         "completed_means": "HTTP 200 received, not a correct answer",
         "conditions": {"requests_per_case": n, "provider_timeout_s": TIMEOUT_S, "cooldown_s": COOLDOWN_S,
-                       "failure_threshold": SETUPS[FULL][2], "attempts_per_target": SETUPS[FULL][1], "workers": 1,
+                       "breaker": yaml.safe_load(Path("gateway.yaml").read_text(encoding="utf-8"))["breaker"] | {"cooldown_s": COOLDOWN_S}, "attempts_per_target": SETUPS[FULL][1], "workers": 1,
                        "main_delay_ms": 50, "backup_delay_ms": 150, "comparison_concurrency": comparison_concurrency,
                        "machine": f"{platform.system()}, {os.cpu_count()} CPUs, Python {platform.python_version()}"},
         "full_gateway": full, "comparison": comparison}

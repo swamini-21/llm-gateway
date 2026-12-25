@@ -47,7 +47,19 @@ Why the gateway works the way it does, file by file.
 
 **The breaker lets one test request through.** After the cooldown, sending everything at once could knock over a provider that is just recovering. One request tests it while the others keep using the backup.
 
-**The breaker counts failures in a row.** That catches real outages and has only two settings. When some calls fail, successes usually reset the count and retries handle it. The benchmark showed the limit of this: at 25 requests at a time, failed calls return faster than good ones, so with 30% failures five can arrive in a row by chance and the circuit opens too early. Every request was still answered, but mostly by the backup. A failure rate over the last calls would fix that and is the next thing I would change.
+**The breaker uses a failure rate.** It opens when at least 75% of the last 20 calls failed, and only after at least 15 calls. The first design opened after 5 failures in a row. The benchmark showed why that is wrong under load: errors come back faster than answers, so several can arrive in a row while the provider mostly works. With 30% failures at 25 requests at a time, the circuit opened at once and the backup did nearly all the work.
+
+`bench/breaker_settings.py` compares settings with a small model of that load:
+
+| Setting (remember / at least / failed) | Opens by accident at 30% failures, 1 / 10 / 25 at a time | Failed calls before it opens in an outage |
+|---|---|---|
+| 5 failures in a row (first design) | 69% / 33% / 100% of loads | 5 |
+| 20 / 10 / 60% | 57% / 39% / 37% | 12 |
+| 20 / 10 / 80% | 0% / 0% / 21% | 16 |
+| **20 / 15 / 75%** | **1% / 1% / 0%** | **15** |
+| 30 / 15 / 70% | 0% / 0% / 0% | 21 |
+
+The price is slower detection: about 15 failed calls instead of 5. That matters most when traffic is low and the provider doesn't reply at all, because each of those calls waits for the full timeout.
 
 **Redis steps are Lua scripts.** "Read the count, compare, add one" in separate steps lets two simultaneous requests both take the last slot. Redis runs a script as one step, so that can't happen.
 

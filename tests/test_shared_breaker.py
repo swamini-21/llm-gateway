@@ -1,10 +1,12 @@
 """The circuit shared through Redis. Each "worker" has its own client on the same fake Redis."""
 import asyncio
+import random
 
 import fakeredis
 import pytest
 
 from gateway.breaker import State
+from gateway.config import Breaker
 from gateway.shared import PAUSE_S, SharedRedis
 from gateway.shared_breaker import make_breaker
 
@@ -12,6 +14,7 @@ from .helpers import Clock
 
 THRESHOLD, COOLDOWN, TIMEOUT = 3, 30, 10
 LEASE = TIMEOUT + 2
+SETTINGS = Breaker(window=4, min_calls=THRESHOLD, failure_rate=0.75, cooldown_s=COOLDOWN)
 
 
 def run(test, workers=2, monkeypatch=None):
@@ -20,7 +23,7 @@ def run(test, workers=2, monkeypatch=None):
         clients = [fakeredis.FakeAsyncRedis(server=server) for _ in range(workers)]
         # Redis's own clock is moved by the test as well.
         monkeypatch.setattr("time.time", clock)
-        breakers = [make_breaker("main", THRESHOLD, COOLDOWN, TIMEOUT, SharedRedis(c, clock), clock) for c in clients]
+        breakers = [make_breaker("main", SETTINGS, TIMEOUT, SharedRedis(c, clock), clock) for c in clients]
         await test(*breakers, clock, server)
         for c in clients:
             await c.aclose()
@@ -47,13 +50,50 @@ def test_threshold_counts_failures_of_all_workers(check):
     check(t)
 
 
-def test_a_success_in_any_worker_resets_the_count(check):
+def test_results_of_all_workers_count_together(check):
     async def t(a, b, clock, _):
-        await fail_times(2, a)
-        await b.success(await b.acquire())
-        await fail_times(2, a)
-        assert await b.state() is State.CLOSED
+        for w, ok in ((a, True), (b, False), (a, True), (b, False)):  # 2 of 4 failed
+            permit = await w.acquire()
+            await (w.success(permit) if ok else w.failure(permit))
+        assert await a.state() is State.CLOSED
+        await fail_times(1, a)  # last 4 are now: bad, good, bad, bad
+        assert await b.state() is State.OPEN
     check(t)
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_redis_and_memory_follow_the_same_rules(monkeypatch, seed):
+    """Random calls against both versions. They must agree after every step."""
+    rng = random.Random(seed)
+    settings = Breaker(window=6, min_calls=4, failure_rate=0.7, cooldown_s=COOLDOWN)
+
+    async def main():
+        clock = Clock()
+        monkeypatch.setattr("time.time", clock)
+        client = fakeredis.FakeAsyncRedis(server=fakeredis.FakeServer())
+        both = [make_breaker("x", settings, TIMEOUT, SharedRedis(client, clock), clock),
+                make_breaker("x", settings, TIMEOUT, None, clock)]
+        held = []
+        for _ in range(300):
+            action = rng.random()
+            if action < 0.5 or not held:
+                pair = [await b.acquire() for b in both]
+                assert [p and p.is_probe for p in pair][0] == [p and p.is_probe for p in pair][1]
+                if pair[0]:
+                    held.append((pair, clock.now))
+            elif action < 0.95:
+                pair, since = held.pop(rng.randrange(len(held)))
+                if pair[0].is_probe and clock.now - since >= LEASE:
+                    continue  # expired test calls can't happen: the timeout ends them first
+                result = rng.choice(["success", "failure", "failure", "abandon"])
+                for b, p in zip(both, pair):
+                    await getattr(b, result)(p)
+            else:
+                clock.now += rng.choice([1, 5, COOLDOWN])
+            assert await both[0].state() == await both[1].state()
+            assert both[0].own.recent == both[1].own.recent
+        await client.aclose()
+    asyncio.run(main())
 
 
 def test_open_circuit_stops_every_worker(check):
@@ -84,7 +124,7 @@ def test_recovery_closes_the_circuit_for_everyone(check):
         await a.success(await a.acquire())
         assert await b.state() is State.CLOSED
         assert await b.acquire()
-        await fail_times(THRESHOLD - 1, b)  # the count starts again from zero
+        await fail_times(THRESHOLD - 1, b)  # the memory starts empty
         assert await a.state() is State.CLOSED
     check(t)
 

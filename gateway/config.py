@@ -33,8 +33,16 @@ class Retry(Strict):
 
 
 class Breaker(Strict):
-    failure_threshold: int = Field(5, ge=1)
+    window: int = Field(20, ge=1)      # judge a target by its last calls, this many
+    min_calls: int = Field(15, ge=1)   # but not before there are this many
+    failure_rate: float = Field(0.75, gt=0, le=1)  # open when at least this share failed
     cooldown_s: float = Field(30.0, gt=0)
+
+    @model_validator(mode="after")
+    def window_holds_min_calls(self):
+        if self.min_calls > self.window:
+            raise ValueError("min_calls can't be larger than window, or the circuit would never open")
+        return self
 
 
 class Config(Strict):
