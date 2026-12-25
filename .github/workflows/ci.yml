@@ -16,7 +16,8 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
       - run: pip install -r requirements-dev.txt
-      # Fake providers and an in-memory Redis: no API key, no cost.
+      - run: sudo apt-get update && sudo apt-get install -y redis-server   # for tests/test_workers.py
+      # Fake providers: no API key, no cost.
       - run: python -m pytest -q
   docker:
     runs-on: ubuntu-latest

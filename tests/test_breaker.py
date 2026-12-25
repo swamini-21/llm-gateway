@@ -65,3 +65,15 @@ def test_late_results_do_not_change_an_open_breaker():
     b.failure(slow_bad)
     assert b.state is State.OPEN
     assert b.seconds_until_probe() == 20
+
+
+def test_a_probe_that_never_reports_back_runs_out():
+    clock = Clock()
+    b = CircuitBreaker(1, 30, clock, lease_s=12)
+    b.failure(b.acquire())
+    clock.now += 30
+    assert b.acquire().is_probe
+    clock.now += 11
+    assert b.acquire() is None
+    clock.now += 1
+    assert b.acquire().is_probe

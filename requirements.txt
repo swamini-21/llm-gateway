@@ -2,6 +2,7 @@ anthropic==2.25.0
 fastapi==0.168.4
 httpx2==2.18.2
 openai==3.76.1
+prometheus-client==0.27.0
 pydantic==2.14.4
 python-dotenv==1.2.4
 PyYAML==6.0.5

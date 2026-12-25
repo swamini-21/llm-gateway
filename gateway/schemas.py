@@ -35,6 +35,10 @@ class ChatRequest(BaseModel):
         return sum(len(m.content) for m in self.messages)
 
     @property
+    def input_bytes(self) -> int:
+        return sum(len(m.content.encode()) for m in self.messages)
+
+    @property
     def system(self) -> str:
         return "\n\n".join(m.content for m in self.messages if m.role == "system")
 

@@ -1,4 +1,5 @@
-"""SQLite storage: the apps allowed to call the gateway, and one row per request and attempt.
+"""SQLite storage: the apps allowed to call the gateway, what each has spent today, and one row
+per request and attempt.
 
 Prompts and answers are never stored, only sizes, costs, timings and outcomes.
 """
@@ -17,6 +18,12 @@ CREATE TABLE IF NOT EXISTS apps (
     requests_per_minute INTEGER NOT NULL,
     daily_budget_usd REAL NOT NULL,
     created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS spend (
+    app TEXT NOT NULL,
+    day TEXT NOT NULL,               -- UTC date
+    nano_usd INTEGER NOT NULL,       -- settled cost plus open reservations
+    PRIMARY KEY (app, day)
 );
 CREATE TABLE IF NOT EXISTS requests (
     request_id TEXT PRIMARY KEY,
@@ -42,6 +49,14 @@ CREATE TABLE IF NOT EXISTS attempts (
 CREATE INDEX IF NOT EXISTS requests_by_time ON requests(created_at);
 """
 
+# One statement, so two workers can't both see room for the last cent. The row changes only if
+# the new total fits in the budget.
+RESERVE = """
+INSERT INTO spend SELECT :app, :day, :amount WHERE :amount <= :budget
+ON CONFLICT (app, day) DO UPDATE SET nano_usd = nano_usd + excluded.nano_usd
+    WHERE nano_usd + excluded.nano_usd <= :budget
+"""
+
 
 @dataclass(frozen=True)
 class App:
@@ -53,6 +68,11 @@ class App:
 def hash_key(key: str) -> str:
     # Plain SHA-256 is enough because keys are long and random. Passwords would need a slow hash.
     return hashlib.sha256(key.encode()).hexdigest()
+
+
+def nano(usd: float) -> int:
+    """Money is counted in whole billionths of a dollar, because floats drift when added up."""
+    return round(usd * 1_000_000_000)
 
 
 def utc_now() -> str:
@@ -95,6 +115,29 @@ class Store:
             row = db.execute("SELECT name, requests_per_minute, daily_budget_usd FROM apps "
                              "WHERE key_hash = ?", (hash_key(key),)).fetchone()
         return App(**row) if row else None
+
+    def reserve_budget(self, app: str, usd: float, daily_budget_usd: float, day: str | None = None) -> str | None:
+        """Set aside the most this request could cost, before the call.
+
+        Returns the day to settle later, or None if it doesn't fit in the budget. If the database
+        fails, the error goes to the caller and the request is refused: a budget that can't be
+        checked must not be ignored.
+        """
+        day = day or utc_now()[:10]
+        with closing(self._connect()) as db, db:
+            changed = db.execute(RESERVE, {"app": app, "day": day, "amount": nano(usd),
+                                           "budget": nano(daily_budget_usd)}).rowcount
+        return day if changed else None
+
+    def settle_budget(self, app: str, day: str, reserved_usd: float, actual_usd: float):
+        """Replace the reservation with the real cost."""
+        with closing(self._connect()) as db, db:
+            db.execute("UPDATE spend SET nano_usd = nano_usd + ? WHERE app = ? AND day = ?",
+                       (nano(actual_usd) - nano(reserved_usd), app, day))
+
+    def spent_usd(self, app: str, day: str | None = None) -> float:
+        rows = self.query("SELECT nano_usd FROM spend WHERE app = ? AND day = ?", (app, day or utc_now()[:10]))
+        return rows[0]["nano_usd"] / 1e9 if rows else 0.0
 
     def log_request(self, row: dict, attempts: list):
         with closing(self._connect()) as db, db:

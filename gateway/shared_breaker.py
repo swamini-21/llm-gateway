@@ -1,0 +1,123 @@
+"""The circuit breaker of breaker.py, shared by all workers through Redis.
+
+Same states and rules. Three things are added:
+
+- Redis runs each step as one script and uses its own clock, so workers can't disagree.
+- The test call has a lease. If the worker that holds it dies, the lease runs out and another
+  request may test. A late answer from the old holder is ignored.
+- Every worker keeps an in-memory copy of the last known state. If Redis fails, it carries on
+  from that copy alone. The worst case is a few extra calls to a broken provider.
+"""
+import time
+import uuid
+
+from redis.exceptions import RedisError
+
+from .breaker import CircuitBreaker, Permit, State
+from .shared import SharedRedis
+
+# Returns {state, failures, ms until a test is allowed, "", "call" or "probe"}
+SCRIPT = """
+local op, threshold, cooldown, lease, token = ARGV[1], tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4]), ARGV[5]
+local t = redis.call('TIME')
+local now = t[1] * 1000 + math.floor(t[2] / 1000)
+local h = redis.call('HMGET', KEYS[1], 'state', 'failures', 'opened_at', 'probe', 'probe_until')
+local state, failures, opened_at = h[1] or 'closed', tonumber(h[2] or '0'), tonumber(h[3] or '0')
+local probe, probe_until = h[4] or '', tonumber(h[5] or '0')
+local grant = ''
+local mine = token ~= '' and state == 'half_open' and probe == token
+
+local function open()
+  state, failures, opened_at, probe = 'open', 0, now, ''
+end
+
+if op == 'acquire' then
+  if state == 'closed' then
+    grant = 'call'
+  elseif (state == 'open' and now >= opened_at + cooldown) or (state == 'half_open' and now >= probe_until) then
+    state, probe, probe_until, grant = 'half_open', token, now + lease, 'probe'
+  end
+elseif op == 'success' then
+  if mine then state, probe = 'closed', '' end
+  if state == 'closed' then failures = 0 end
+elseif op == 'failure' then
+  if mine then
+    open()
+  elseif state == 'closed' and token == '' then
+    failures = failures + 1
+    if failures >= threshold then open() end
+  end
+elseif op == 'abandon' and mine then
+  state, probe = 'open', ''
+end
+
+if op ~= 'read' then
+  redis.call('HSET', KEYS[1], 'state', state, 'failures', failures, 'opened_at', opened_at,
+             'probe', probe, 'probe_until', probe_until)
+end
+local wait = 0
+if state == 'open' then wait = math.max(0, opened_at + cooldown - now) end
+if state == 'half_open' then wait = math.max(0, probe_until - now) end
+return {state, failures, wait, grant}
+"""
+
+
+class SharedBreaker:
+    def __init__(self, name: str, own: CircuitBreaker, shared: SharedRedis | None, lease_s: float):
+        self.key = f"breaker:{name}"
+        self.own = own
+        self.shared = shared  # None: memory only, for tests and a single worker without Redis
+        self.lease_s = lease_s
+        self._script = shared.script(SCRIPT) if shared else None
+
+    async def acquire(self) -> Permit | None:
+        """Ask to make a call. None means skip this provider."""
+        token = uuid.uuid4().hex
+        grant = await self._run("acquire", token)
+        if grant is None:
+            return self.own.acquire()
+        return Permit(is_probe=grant == "probe", token=token) if grant else None
+
+    async def success(self, permit: Permit):
+        if await self._run("success", permit.token if permit.is_probe else "") is None:
+            self.own.success(permit)
+
+    async def failure(self, permit: Permit):
+        if await self._run("failure", permit.token if permit.is_probe else "") is None:
+            self.own.failure(permit)
+
+    async def abandon(self, permit: Permit):
+        """The call ended without telling us anything (cancelled). Let another request test."""
+        if permit.is_probe and await self._run("abandon", permit.token) is None:
+            self.own.abandon(permit)
+
+    async def state(self) -> State:
+        await self._run("read", "")
+        return self.own.state
+
+    def seconds_until_probe(self) -> float:
+        return self.own.seconds_until_probe()
+
+    async def _run(self, op: str, token: str) -> str | None:
+        """What Redis granted ("" for nothing), or None if this worker has to decide alone."""
+        if self.shared is None:
+            return None
+        try:
+            state, failures, wait_ms, grant = await self.shared.run(
+                self._script, self.key, op, self.own.failure_threshold, int(self.own.cooldown_s * 1000),
+                int(self.lease_s * 1000), token)
+        except RedisError:
+            return None
+        self.own.copy(State(_text(state)), int(failures), int(wait_ms) / 1000)
+        return _text(grant)
+
+
+def _text(value) -> str:
+    return value.decode() if isinstance(value, bytes) else value
+
+
+def make_breaker(name, threshold, cooldown_s, timeout_s, shared=None, clock=time.monotonic) -> SharedBreaker:
+    # A test call can't outlive the target's timeout, so a lease a little longer only runs out
+    # when the worker holding it is gone.
+    lease_s = timeout_s + 2
+    return SharedBreaker(name, CircuitBreaker(threshold, cooldown_s, clock, lease_s), shared, lease_s)

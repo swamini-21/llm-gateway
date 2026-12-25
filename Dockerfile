@@ -12,4 +12,4 @@ USER gateway
 
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s CMD python -c "import urllib.request as u; u.urlopen('http://localhost:8080/health', timeout=2)"
-CMD ["uvicorn", "gateway.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["python", "-m", "gateway.serve", "--host", "0.0.0.0"]

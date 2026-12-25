@@ -4,27 +4,41 @@ One service that sits between my apps and the language models they use. An app s
 
 ## Key results
 
-I broke the main provider on purpose and measured what an app would see. 200 requests per case, 10 at a time.
+### With simulated providers
 
-| Failure | Setup | Requests answered | Median time | Calls sent to the broken provider |
-|---|---|---|---|---|
-| 30% of calls fail | No protection | 65.0% | 63 ms | 200 |
-| | Retry | 91.5% | 65 ms | 264 |
-| | **Full gateway** | **100%** | 62 ms | 244 |
-| Every call fails | No protection | 0% | 42 ms | 200 |
-| | Retry + fallback | 100% | 434 ms | 400 |
-| | **Full gateway** | **100%** | 160 ms | **10** |
-| Provider never replies | No protection | 0% | 2,008 ms | 200 |
-| | Retry + fallback | 100% | 4,408 ms | 400 |
-| | **Full gateway** | **100%** | 160 ms | **10** |
+I broke the main provider on purpose and measured what an app would see. 500 requests per case at 1, 10 and 25 requests at a time. **These numbers come from simulated providers** that answer in 50 ms (main) and 150 ms (backup). They measure the gateway's logic, not real model speed. "Completed" means the app got an HTTP 200 answer, not that the answer was correct.
 
-- "Full gateway" is retry, fallback and circuit breaker together. The breaker is what turns a 4.4 second wait into 0.16 seconds, because it stops calling a provider that keeps failing.
-- After the provider recovered, the main model was serving again in 4.5 seconds (5 second cooldown), with 0 failed requests along the way.
-- **These runs use simulated providers** that speak the real Claude and Ollama HTTP formats with fixed delays of 50 ms and 150 ms. They measure the gateway's logic, not real model speed. All cases, including rate limiting, are in [`bench/results/simulated.json`](bench/results/simulated.json).
+At 10 requests at a time:
+
+| Failure | Setup | Completed | p50 | p95 | Calls sent to the broken provider |
+|---|---|---|---|---|---|
+| 30% of calls fail | No protection | 67.8% | 76 ms | 102 ms | 500 |
+|  | Retry + fallback | 100% | 69 ms | 483 ms | 630 |
+|  | **Full gateway** | **100%** | 66 ms | 512 ms | 628 |
+| Full outage (can't connect) | No protection | 0% | 48 ms | 133 ms | 500 |
+|  | Retry + fallback | 100% | 416 ms | 648 ms | 1,000 |
+|  | **Full gateway** | **100%** | 163 ms | 169 ms | 10 |
+| Provider never replies | No protection | 0% | 2,012 ms | 2,021 ms | 500 |
+|  | Retry + fallback | 100% | 4,432 ms | 4,646 ms | 1,000 |
+|  | **Full gateway** | **100%** | 164 ms | 174 ms | 11 |
+| Provider answers HTTP 429 | No protection | 0% | 75 ms | 185 ms | 500 |
+|  | Retry + fallback | 100% | 176 ms | 234 ms | 500 |
+|  | **Full gateway** | **100%** | 164 ms | 172 ms | 11 |
+| Provider answers HTTP 500 | No protection | 0% | 71 ms | 178 ms | 500 |
+|  | Retry + fallback | 100% | 422 ms | 637 ms | 1,000 |
+|  | **Full gateway** | **100%** | 164 ms | 170 ms | 8 |
+
+- "Full gateway" is retry, fallback and circuit breaker together. It completed all 9,000 requests across the 18 cases.
+- **The breaker saves time and calls.** When the provider never replies, it turns a 4.4 second median into 0.16 seconds, because after 5 failures the gateway stops calling that provider.
+- **Detection:** at 10 at a time, the circuit opened 0.03 to 0.07 seconds after the first failing request, or 2.03 seconds when the provider never replies, because the first calls have to time out. At 1 at a time that last case took 10.9 seconds.
+- **Recovery:** the main provider was back in use 0.39 to 4.6 seconds after it worked again, with 0 failed requests along the way. This is one measurement per case with a 5 second cooldown. The normal setting is 30 seconds.
+- **A weakness it found:** with 30% failures at 25 at a time, the circuit opened after 0.12 seconds and the backup answered 484 of 500 requests, although the main provider still worked most of the time. Errors come back faster than answers, so five of them can arrive in a row by chance. A breaker that looks at the failure rate would handle this better.
+
+All levels of load, p99, retries and fallbacks are in [`simulated.md`](bench/results/simulated.md), and every single latency is in [`simulated.json`](bench/results/simulated.json).
 
 ### With real models
 
-20 short questions, one at a time, on a laptop with an RTX 4060. Only the Claude outage is simulated.
+20 short questions, one at a time, on a laptop with an RTX 4060. Only the Claude outage is simulated. Measured on December 24, before the shared circuits and the new budget storage were added.
 
 | | Claude healthy | Claude down, OpenAI answers | Claude down, local model answers |
 |---|---|---|---|
@@ -44,6 +58,8 @@ An answer is not always a good answer. I ran the 51 dev questions of my [complia
 | Warned about rules no longer in effect | 100% | 80% (90% with a code check) | **30%** |
 | Said "I don't know" when it should | 100% | 91% | **45%** |
 
+These are single runs on dev questions. A stricter test, three runs per route on a locked 24-question set, is built (`bench/quality.py`) but **has not been run yet**.
+
 So the backup is a choice per app. The compliance RAG uses Claude, then OpenAI, and never the local model. Its code also adds a missing warning, and it tells the user when a backup answered. Details are in the RAG's [evaluation](https://github.com/swamini-21/compliance-rag/blob/main/docs/EVALUATION.md#backup-model-check-llm-gateway).
 
 ## How it works
@@ -51,7 +67,7 @@ So the backup is a choice per app. The compliance RAG uses Claude, then OpenAI, 
 ```mermaid
 flowchart LR
     A[App] -->|gateway key| K[Check key<br/>and request]
-    K --> L[Rate limit and<br/>budget in Redis]
+    K --> L[Rate limit in Redis<br/>Budget in SQLite]
     L --> B1{Claude circuit<br/>closed?}
     B1 -- yes --> C[Claude Haiku 5.5<br/>timeout + retry]
     B1 -- no, skip --> G
@@ -65,9 +81,9 @@ flowchart LR
 
 1. **Retry.** Timeouts, connection errors, rate limits and server errors are tried once more after a short random wait. If the provider asks for a long wait, the gateway uses the backup right away.
 2. **Fallback.** If Claude still fails, the next model in the route answers. The response says which model answered, so an app can tell its users.
-3. **Circuit breaker.** After 5 failures in a row, a model is skipped for 30 seconds. Then one request tests it.
-4. **Limits.** Each app has a requests-per-minute limit and a daily budget. The most a request could cost is reserved before the call and corrected afterwards.
-5. **Log.** Tokens, cost, timing and every attempt are saved. Prompts and answers are not.
+3. **Circuit breaker.** After 5 failures in a row, a model is skipped for 30 seconds. Then one request tests it. All gateway workers share this through Redis.
+4. **Limits.** Each app has a requests-per-minute limit and a daily budget. The most a request could cost is reserved before the call and corrected afterwards. Both still hold when Redis is down.
+5. **Log and metrics.** Tokens, cost, timing and every attempt are saved and exported to Prometheus. Prompts and answers are not.
 
 The reasons behind each choice are in [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -104,27 +120,74 @@ docker compose exec gateway python -m gateway.admin report --hours 24
 Invoke-RestMethod http://127.0.0.1:8080/health
 ```
 
+Several workers on one machine: set `WEB_CONCURRENCY=4` in `.env`. Without Docker, start the gateway with `python -m gateway.serve`.
+
+## When Redis or the database fails
+
+| Failure | What happens |
+|---|---|
+| Redis is down | Requests are still answered. Budgets stay exact, because they are in SQLite. Each worker counts requests per minute itself, with an equal share of the limit, and keeps its own copy of the circuits |
+| Redis stops or returns during traffic | No spending is missed or counted twice |
+| The database can't be checked | The request is refused with 503 `limits_unavailable` before any model is called |
+| A worker dies while testing a provider | After the provider's timeout plus 2 seconds, another request tests it |
+
+`tests/test_workers.py` checks this with real processes: three workers, 1,000 requests from an app that can afford about 600, and a real Redis that is killed and restarted twice along the way.
+
+## Metrics
+
+`GET /metrics` serves these in Prometheus format. It has no login, so keep the port private (Docker Compose opens it only to this computer).
+
+| Metric | Labels | Meaning |
+|---|---|---|
+| `gateway_requests_total` | route, status | Requests by HTTP status. Route `none` means refused before the route was known |
+| `gateway_request_seconds` | route, status | Histogram of the time from request to response |
+| `gateway_errors_total` | code | Error responses by reason, such as `rate_limited` or `budget_exceeded` |
+| `gateway_provider_calls_total` | provider, target, outcome | Calls sent to a provider, retries included |
+| `gateway_provider_call_seconds` | provider, target | Histogram of the time of one call |
+| `gateway_retries_total` | provider, target | Second and later calls to the same target within one request |
+| `gateway_fallbacks_total` | route, target | Times a request moved on to this target |
+| `gateway_circuit_state` | target, state | 1 for the current state: `closed`, `open` or `half_open` |
+| `gateway_circuit_skips_total` | target | Times a target was skipped because its circuit was open |
+| `gateway_tokens_total` | target, type | Input and output tokens reported by the provider |
+| `gateway_estimated_cost_usd_total` | target | Tokens times the prices in `gateway.yaml`. An estimate, not the bill |
+| `gateway_redis_up` | | 1 if Redis answers |
+
+Keys, app names, prompts and answers are never used as labels.
+
 ## Test it
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements-dev.txt
-python -m pytest                  # no API key or Redis needed
+python -m pytest                      # free, no API key, never calls a real model
 docker compose up -d redis
-python -m bench.run_bench         # the table above, about 6 minutes, free
-python -m bench.live --route hosted   # real Claude and OpenAI, simulated outage
+python -m bench.run_bench --quick     # about 4 minutes, checks that the benchmark runs
+python -m bench.run_bench             # the simulated results above, about 23 minutes, free
 ```
+
+Two tests in `tests/test_workers.py` need a `redis-server` program and are skipped on Windows. GitHub Actions runs them.
+
+These call real models and cost money, so they only run when you start them yourself:
+
+```powershell
+python -m bench.live --route hosted              # real Claude and OpenAI, simulated outage, under $0.01
+python -m bench.quality --rag PATH_TO_RAG        # locked quality test: shows the plan, sends nothing
+```
+
+The quality test needs the [compliance RAG](https://github.com/swamini-21/compliance-rag) project and its Python environment. Add `--rehearse` to try it on 2 dev questions, and `--run-locked-test` for the real run.
 
 ## Limitations
 
 - Text only. Streaming and tool calls are refused with a clear error.
+- The circuit counts failures in a row. Under heavy load, partial failures can open it too early (measured above).
 - Backup answers can be weaker (measured above). Test each app before turning fallback on.
-- Circuit state lives in memory, so several gateway copies would each learn about an outage separately. Rate limits and budgets are shared.
-- If Redis is down, requests still work but limits are not enforced.
-- A call that times out may still be billed by the provider, and the gateway can't see that cost.
+- All workers must run on one machine, because budgets are in SQLite. Several machines would need PostgreSQL.
+- When Redis stops, workers can't see each other's requests. With several workers, an app can pass its requests-per-minute limit in that one minute. With one worker it can't.
+- The simulated benchmark uses one worker, a fixed answer and short timeouts, and the load generator runs on the same machine. It is not a capacity test.
+- A call that times out may still be billed by the provider, and the gateway can't see that cost, so it is missing from budgets and metrics.
 - For production I would compare this with an existing gateway such as LiteLLM. I built the routing myself to understand it.
 
 ## Stack
 
-Python 3.12, FastAPI, asyncio, Anthropic and OpenAI SDKs, Ollama, Redis (Lua scripts), SQLite, Docker Compose, pytest, GitHub Actions.
+Python 3.12, FastAPI, asyncio, Anthropic and OpenAI SDKs, Ollama, Redis (Lua scripts), SQLite, Prometheus, Docker Compose, pytest, GitHub Actions.

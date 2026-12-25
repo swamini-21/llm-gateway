@@ -5,6 +5,7 @@ services:
       - "127.0.0.1:8080:8080"   # this computer only
     env_file: .env
     environment:
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}          # number of gateway workers
       REDIS_URL: redis://redis:6379/0
       OLLAMA_URL: http://host.docker.internal:11434   # Ollama runs on Windows, outside Docker
     extra_hosts:

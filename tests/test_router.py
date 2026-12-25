@@ -59,7 +59,7 @@ def test_bad_request_is_returned_to_the_caller():
     with pytest.raises(RequestRejected):
         ask(router)
     assert backup.calls == 0
-    assert router.breakers["main"].failures == 0
+    assert router.breakers["main"].own.failures == 0
 
 
 def test_bad_request_on_the_backup_does_not_blame_the_caller():
@@ -84,13 +84,13 @@ def test_open_circuit_skips_the_provider_then_recovers():
     router, main, _, clock = setup([fail(), fail(), fail(), OK])
     ask(router)  # 2 failures
     ask(router)  # 3rd failure opens the circuit, so the retry is skipped
-    assert router.breakers["main"].state is State.OPEN
+    assert router.breakers["main"].own.state is State.OPEN
     assert main.calls == 3
     assert outcomes(ask(router)) == [("main", "skipped_open_circuit"), ("backup", "ok")]
     assert main.calls == 3
     clock.now += 30
     assert ask(router).target_name == "main"
-    assert router.breakers["main"].state is State.CLOSED
+    assert router.breakers["main"].own.state is State.CLOSED
 
 
 def test_everything_down():
@@ -130,7 +130,7 @@ def test_cancelled_probe_does_not_block_the_circuit():
 
         clock = Clock()
         router = Router(make_config(), {"anthropic": Hanging(OK), "ollama": FakeProvider(OK)}, clock=clock)
-        breaker = router.breakers["main"]
+        breaker = router.breakers["main"].own
         for _ in range(3):
             breaker.failure(breaker.acquire())
         clock.now += 30

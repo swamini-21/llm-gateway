@@ -3,6 +3,8 @@
 It speaks both providers' real HTTP formats, so the gateway runs its normal code (including
 the real Anthropic SDK) and only the address is different. The answers are canned.
 
+A full outage is not a mode here: the benchmark stops the whole process, so nothing answers.
+
 With CLAUDE_FORWARD=1, healthy Claude calls go on to the real API. That is used for the live
 test: real models, and only the failure is simulated.
 """
@@ -11,11 +13,19 @@ import os
 import random
 
 import httpx2 as httpx
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 app = FastAPI()
 rng = random.Random(42)
+MODES = {
+    "healthy": "answers after CLAUDE_DELAY_S",
+    "flaky": "30% of calls fail with 529",
+    "overloaded": "every call fails with 529",
+    "server_error": "every call fails with 500",
+    "rate_limited": "every call fails with 429 and retry-after: 20",
+    "hang": "never replies",
+}
 state = {"mode": "healthy", "claude_calls": 0, "ollama_calls": 0}
 FORWARD = os.getenv("CLAUDE_FORWARD") == "1"
 CLAUDE_DELAY_S, OLLAMA_DELAY_S = 0.05, 0.15
@@ -29,7 +39,9 @@ def claude_error(status: int, kind: str, headers=None):
 
 @app.post("/control/{mode}")
 async def control(mode: str):
-    """healthy | flaky (30% errors) | outage (all errors) | hang (no reply) | rate_limited"""
+    """Switches the mode. Returns the previous mode and how many calls it received."""
+    if mode not in MODES:
+        raise HTTPException(404, f"mode must be one of: {', '.join(MODES)}")
     before = dict(state)
     state.update(mode=mode, claude_calls=0, ollama_calls=0)
     return before
@@ -41,8 +53,10 @@ async def claude(request: Request):
     mode = state["mode"]
     if mode == "hang":
         await asyncio.sleep(30)
-    if mode == "outage" or (mode == "flaky" and rng.random() < 0.30):
+    if mode == "overloaded" or (mode == "flaky" and rng.random() < 0.30):
         return claude_error(529, "overloaded_error")
+    if mode == "server_error":
+        return claude_error(500, "api_error")
     if mode == "rate_limited":
         return claude_error(429, "rate_limit_error", {"retry-after": "20"})
     if FORWARD:

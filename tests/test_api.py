@@ -3,9 +3,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gateway import admin
-from gateway.limits import Limiter
 from gateway.main import create_app
 from gateway.providers import Kind
+from gateway.shared import SharedRedis
 from gateway.store import Store
 
 from .helpers import OK, FakeProvider, fail, make_config
@@ -23,7 +23,7 @@ def gateway(tmp_path):
         key = store.create_app("test-app", rpm, budget)
         config = make_config(retry={"max_attempts": 2, "backoff_base_s": 0, "deadline_s": 60})
         app = create_app(config, {"anthropic": FakeProvider(*main), "ollama": FakeProvider(*backup)},
-                         store, Limiter(fakeredis.FakeAsyncRedis()))
+                         store, SharedRedis(fakeredis.FakeAsyncRedis(server=fakeredis.FakeServer())))
         client = TestClient(app)
         client.__enter__()
         open_clients.append(client)
@@ -80,7 +80,7 @@ def test_rate_limit(gateway):
 
 
 def test_budget(gateway):
-    post, _ = gateway(budget=0.0005)  # one reservation is about $0.00103, more than the budget
+    post, _ = gateway(budget=0.0005)  # one reservation is about $0.00104, more than the budget
     r = post()
     assert (r.status_code, r.json()["error"]["code"]) == (429, "budget_exceeded")
     assert post(BODY | {"max_tokens": 100}).status_code == 200
@@ -104,7 +104,7 @@ def test_unknown_route(gateway):
 def test_prompts_and_keys_are_never_stored(gateway, tmp_path):
     post, store = gateway()
     post()
-    dump = str([store.query(f"SELECT * FROM {t}") for t in ("apps", "requests", "attempts")])
+    dump = str([store.query(f"SELECT * FROM {t}") for t in ("apps", "requests", "attempts", "spend")])
     assert "secret question" not in dump and "hello" not in dump and "gw_" not in dump
 
 
