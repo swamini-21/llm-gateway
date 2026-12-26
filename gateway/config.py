@@ -24,6 +24,10 @@ class Target(Strict):
         return (input_tokens * self.input_usd_per_mtok
                 + output_tokens * self.output_usd_per_mtok) / 1_000_000
 
+    @property
+    def is_paid(self) -> bool:
+        return self.input_usd_per_mtok > 0 or self.output_usd_per_mtok > 0
+
 
 class Retry(Strict):
     max_attempts: int = Field(2, ge=1)   # per target, including the first try

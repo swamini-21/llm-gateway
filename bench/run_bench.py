@@ -135,6 +135,7 @@ def work_per_request(store: Store, app: str) -> dict:
     calls = [(r["request_id"], r["target"]) for r in rows if r["outcome"] != "skipped_open_circuit"]
     visited = {(r["request_id"], r["target"]) for r in rows}
     return {"claude_calls": sum(target == "claude-haiku" for _, target in calls),
+            "timed_out_calls": sum(r["outcome"] == "timeout" for r in rows),
             "provider_calls_per_request": round(len(calls) / requests, 3),
             "retries_per_request": round((len(calls) - len(set(calls))) / requests, 3),
             "fallbacks_per_request": round((len(visited) - len({r for r, _ in visited})) / requests, 3)}
@@ -185,8 +186,9 @@ class Bench:
         return {"recovery_s": round(closed.result() - repaired, 2), "requests_during_recovery": len(results),
                 "failed_during_recovery": sum(not r["ok"] for r in results)}
 
-    async def case(self, setup, scenario, concurrency) -> dict:
-        route, attempts, breaker = SETUPS[setup]
+    async def case(self, setup, scenario, concurrency, settings=None, name=None) -> dict:
+        """settings: used instead of SETUPS[setup]. name: tells repeated runs of one case apart."""
+        route, attempts, breaker = settings or SETUPS[setup]
         await forget_circuits()
         gateway = start_gateway({
             "GATEWAY_CONFIG": write_config(self.folder, attempts, breaker), "GATEWAY_DB": self.store.path,
@@ -194,7 +196,7 @@ class Bench:
             "OLLAMA_URL": f"{FAKE_BACKUP}/ollama"}, self.logfile)
         try:
             await wait_until_up(self.client, f"{GATEWAY}/health")
-            app = f"{setup}/{scenario}/{concurrency}"
+            app = name or f"{setup}/{scenario}/{concurrency}"
             key, other = self.new_key(app), self.new_key(f"{app}/not measured")
             await run_load(self.client, other, route, max(10, concurrency), concurrency)  # open the connections
             await self.break_provider(scenario)

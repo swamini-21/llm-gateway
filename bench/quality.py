@@ -171,6 +171,16 @@ ROWS = {
 }
 
 
+DENOMINATORS = [  # what is measured, where its count is, out of what, how many different questions
+    ("Answers correct, or partly correct", "answers_correct", "answers to questions that have an answer in the documents", "19 (14 normal, 5 about outdated rules)"),
+    ('Said "I don\'t know" when it should not', "abstained_wrongly", "answers to those same questions", "19"),
+    ("Citations correct", "citations_correct", 'answers that were not "I don\'t know"', "at most 19"),
+    ("Warned about outdated rules", "outdated_rule_warned", "answers to questions about outdated rules", "5"),
+    ("False warnings", "false_warnings", "answers to normal questions", "14"),
+    ('Said "I don\'t know" when it should', "abstained_correctly", "answers to questions the documents can't answer", "5"),
+]
+
+
 def markdown(report: dict) -> str:
     def cell(runs, name):
         good, total = (sum(r[name][i] for r in runs) for i in (0, 1))
@@ -190,6 +200,13 @@ def markdown(report: dict) -> str:
     lines += ["| Estimated cost of the answers | " + " | ".join(f"${routes[r]['cost_usd']:.4f}" for r in routes) + " |", "",
               "Percentages are the total over all runs, followed by the lowest and highest single run. "
               "With this few questions, one answer moves a result by several points."]
+    if report["split"] == "test":
+        lines += ["", "## What each percentage is out of", "",
+                  f"There are {report['questions']} different questions. The {report['runs']} runs repeat the same questions, so they show how much "
+                  "the answers vary. They don't make the test bigger.", "",
+                  "| Result | Counted per route | Different questions |", "|---|---|---|"]
+        lines += [f"| {what} | {' and '.join(sorted({str(sum(r[key][1] for r in routes[x]['runs'])) for x in routes}))} {of} | {n} |"
+                  for what, key, of, n in DENOMINATORS]
     return "\n".join(lines) + "\n"
 
 

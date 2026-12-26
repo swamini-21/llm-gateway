@@ -15,6 +15,7 @@ from prometheus_client.multiprocess import MultiProcessCollector
 
 from .breaker import State
 from .config import Config
+from .providers import Kind
 
 SKIPPED = "skipped_open_circuit"
 SECONDS = (0.05, 0.1, 0.25, 0.5, 1, 2, 3, 5, 10, 15, 30, 60)
@@ -28,6 +29,8 @@ SKIPS = Counter("gateway_circuit_skips", "Times a target was skipped because its
 RETRIES = Counter("gateway_retries", "Second and later calls to the same target within one request", ["provider", "target"])
 FALLBACKS = Counter("gateway_fallbacks", "Times a request moved on to the next target of its route", ["route", "target"])
 TOKENS = Counter("gateway_tokens", "Tokens of answered requests, as reported by the provider", ["target", "type"])
+UNKNOWN_COST = Counter("gateway_unknown_cost_calls", "Calls to paid models that timed out. The provider may still bill them, "
+                       "and their cost is in no other number here", ["provider", "target"])
 COST = Counter("gateway_estimated_cost_usd", "Tokens of answered requests times the prices in gateway.yaml", ["target"])
 
 
@@ -48,6 +51,8 @@ def attempts_done(config: Config, route: str, attempts: list):
         provider = config.targets[a.target].provider
         CALLS.labels(provider, a.target, str(a.outcome)).inc()
         CALL_SECONDS.labels(provider, a.target).observe(a.latency_ms / 1000)
+        if a.outcome == Kind.TIMEOUT and config.targets[a.target].is_paid:
+            UNKNOWN_COST.labels(provider, a.target).inc()
         if a.target in called:
             RETRIES.labels(provider, a.target).inc()
         called.add(a.target)

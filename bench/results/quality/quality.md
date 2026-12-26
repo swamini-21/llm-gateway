@@ -18,3 +18,16 @@ Graded by claude-sonnet-5-5. The set was not used for tuning.
 | Estimated cost of the answers | $0.0358 | $0.0178 |
 
 Percentages are the total over all runs, followed by the lowest and highest single run. With this few questions, one answer moves a result by several points.
+
+## What each percentage is out of
+
+There are 24 different questions. The 3 runs repeat the same questions, so they show how much the answers vary. They don't make the test bigger.
+
+| Result | Counted per route | Different questions |
+|---|---|---|
+| Answers correct, or partly correct | 57 answers to questions that have an answer in the documents | 19 (14 normal, 5 about outdated rules) |
+| Said "I don't know" when it should not | 57 answers to those same questions | 19 |
+| Citations correct | 52 answers that were not "I don't know" | at most 19 |
+| Warned about outdated rules | 15 answers to questions about outdated rules | 5 |
+| False warnings | 42 answers to normal questions | 14 |
+| Said "I don't know" when it should | 15 answers to questions the documents can't answer | 5 |

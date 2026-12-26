@@ -4,9 +4,10 @@ import pytest
 from prometheus_client import REGISTRY
 from prometheus_client.parser import text_string_to_metric_families
 
+from gateway import admin
 from gateway.providers import Kind
 
-from .helpers import OK, fail
+from .helpers import OK, fail, make_config
 from .test_api import BODY, gateway  # noqa: F401  (fixture)
 
 
@@ -57,6 +58,25 @@ def test_retry_fallback_and_open_circuit(gateway, change):  # noqa: F811
     assert seen["gateway_circuit_state", ("state", "closed"), ("target", "main")] == 0
     assert seen["gateway_circuit_state", ("state", "closed"), ("target", "backup")] == 1
     assert seen["gateway_redis_up",] == 1
+
+
+def test_timeouts_of_paid_models_have_unknown_cost(gateway, change, capsys):  # noqa: F811
+    post, store = gateway(main=[fail(Kind.TIMEOUT)], backup=[fail(Kind.TIMEOUT)])
+    assert post().status_code == 503
+    assert change("gateway_unknown_cost_calls_total", provider="anthropic", target="main") == 2
+    assert change("gateway_unknown_cost_calls_total", provider="ollama", target="backup") == 0  # free, so the cost is known
+    assert change("gateway_estimated_cost_usd_total", target="main") == 0  # no price is made up for them
+    admin.report(store, 24, make_config())
+    line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith("test-app"))
+    assert line.split()[-2:] == ["$0.00000", "2"]
+
+
+def test_other_errors_are_not_unknown_cost(gateway, change, capsys):  # noqa: F811
+    post, store = gateway(main=[fail()])
+    post()
+    assert change("gateway_unknown_cost_calls_total", provider="anthropic", target="main") == 0
+    admin.report(store, 24, make_config())
+    assert next(x for x in capsys.readouterr().out.splitlines() if x.startswith("test-app")).split()[-1] == "0"
 
 
 def test_refused_requests_are_counted(gateway, change):  # noqa: F811

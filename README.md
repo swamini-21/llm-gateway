@@ -6,7 +6,15 @@ One service that sits between my apps and the language models they use. An app s
 
 ### With simulated providers
 
-I broke the main provider on purpose and measured what an app would see. 500 requests per case at 1, 10 and 25 requests at a time. **These numbers come from simulated providers** that answer in 50 ms (main) and 150 ms (backup). They measure the gateway's logic, not real model speed. "Completed" means the app got an HTTP 200 answer, not that the answer was correct.
+I broke the main provider on purpose and measured what an app would see. **These numbers come from simulated providers** that answer in 50 ms (main) and 150 ms (backup). They measure the gateway's logic, not real model speed. "Completed" means the app got an HTTP 200 answer, not that the answer was correct.
+
+The test has two parts, 500 requests per case:
+
+| Part | Setups | Situations | Requests at a time | Cases | Requests |
+|---|---|---|---|---|---|
+| 1. Full gateway | 1 | 6: normal, 30% failures, full outage, no reply, HTTP 429, HTTP 500 | 1, 10 and 25 | 18 | 9,000 |
+| 2. Weaker setups, for comparison | 3: no protection, retry only, retry + fallback | the same 6 | 10 | 18 | 9,000 |
+| Total | | | | 36 | 18,000 |
 
 At 10 requests at a time:
 
@@ -28,7 +36,7 @@ At 10 requests at a time:
 |  | Retry + fallback | 100% | 438 ms | 656 ms | 1,000 |
 |  | **Full gateway** | **100%** | 169 ms | 186 ms | 16 |
 
-- "Full gateway" is retry, fallback and circuit breaker together. It completed 9,000 of 9,000 requests across the 18 cases.
+- "Full gateway" is retry, fallback and circuit breaker together. It completed 9,000 of 9,000 requests across the 18 cases of part 1. The weaker setups in part 2 are not in that number, and many of their requests failed.
 - **The breaker saves time and calls.** When the provider never replies, the median goes from 4.4 seconds to 0.17, because the gateway stops calling a provider that keeps failing.
 - **Detection:** at 10 at a time, the circuit opened 0.26 to 0.30 seconds after the first failing request, or 2.0 seconds when the provider never replies, because calls have to time out first. At 1 at a time that last case took 11 seconds.
 - **Recovery:** the main provider was back in use 0.5 to 3.1 seconds after it worked again, with 0 failed requests along the way. This is one measurement per case with a 5 second cooldown. The normal setting is 30 seconds.
@@ -57,6 +65,21 @@ The 75% rule alone was slow to notice a provider that never replies, because eve
 
 Medians of 3 runs per version. Normal requests were equally fast with and without the timeout rule. Absolute times differ between tables, because the test machine was slower in some runs. All runs are in [`breaker_comparison.json`](bench/results/breaker_comparison.json).
 
+**The hardest case is a provider that works only partly.** Here 30% of calls never get a reply, at 25 requests at a time. Medians of 3 runs of 500 requests, with the lowest and highest run in brackets:
+
+| Simulated, circuit breaker setup | Completed | Answered by main | Answered by backup | p50 | p95 | p99 | Provider calls | Of which timed out |
+|---|---|---|---|---|---|---|---|---|
+| No circuit breaker | 100% | 451 | 49 (44-59) | 67 ms | 4,398 ms | 4,594 ms | 712 | 212 |
+| 5 failures in a row (first design) | 100% | 58 | 442 (422-443) | 171 ms | 308 ms | 2,593 ms | 525 | 25 |
+| 75% rule only | 100% | 88 | 412 (404-427) | 167 ms | 2,174 ms | 2,612 ms | 528 | 28 |
+| **75% rule and 5 timeouts (used now)** | 100% | 58 | 442 (36-444) | 167 ms | 2,155 ms | 2,664 ms | 527 | 27 |
+
+- **The tradeoff:** an open circuit sends most requests to the backup, although the main provider would have answered 70% of the calls. In return, far fewer users wait for a timeout, and far fewer calls are made that may be billed for nothing.
+- **The current setup is not consistent here.** The circuit opened in 2 of these 3 runs. In the third it stayed closed: the backup answered only 36 requests, but p95 was 4.3 seconds. In 3 earlier runs it opened every time.
+- **None of the breaker rules solves this case.** Which side is better depends on the app: one that needs the main model's quality may prefer to wait.
+
+There is no cost column, because the simulated backup stands for the free local model and the token counts are made up. Details are in [`hanging_calls.md`](bench/results/hanging_calls.md).
+
 ### With real models
 
 20 short questions, one at a time, on a laptop with an RTX 4060. Only the Claude outage is simulated. Measured on December 24, before the shared circuits, the new budget storage and the failure-rate breaker were added. With today's settings, the circuit would open after about 15 failed calls instead of 5.
@@ -84,9 +107,10 @@ A completed request is not always a good answer. So I also tested answer quality
 | Estimated cost of 72 answers | $0.036 | $0.018 |
 
 - **The backup came close to Claude.** The gap is 4 answers of 57 and comes from two questions, so this test is too small to prove that either model is better.
+- **24 questions, not 72.** Each question was asked three times per route, so 57 means 19 different questions. The runs show how much answers vary, but they don't make the test bigger. [`quality.md`](bench/results/quality/quality.md) says what each percentage is out of.
 - **The rest of the errors are shared.** Every incorrect answer, for both models, was on the same four questions, and in all four the search step had not found the expected source. A stronger backup model would not fix those.
 
-All answers, grades and reasons are in [`bench/results/quality`](bench/results/quality/quality.md).
+All answers, grades and reasons are in [`review.csv`](bench/results/quality/review.csv). An AI judge gave the grades. The file has empty columns for a person to check them, and no human review has been done yet.
 
 I also tried a small local model, Qwen 3.5 4B, on the RAG's 51 dev questions (one run). It warned about outdated rules only 30% of the time and said "I don't know" when it should only 45% of the time, against 100% for Claude.
 
@@ -156,7 +180,7 @@ Several workers on one machine: set `WEB_CONCURRENCY=4` in `.env`. Without Docke
 
 | Failure | What happens |
 |---|---|
-| Redis is down | Requests are still answered. Budgets stay exact, because they are in SQLite. Each worker counts requests per minute itself, with an equal share of the limit, and keeps its own copy of the circuits |
+| Redis is down | Requests are still answered. Budgets work as usual, because they are in SQLite. Each worker counts requests per minute itself, with an equal share of the limit, and keeps its own copy of the circuits |
 | Redis stops or returns during traffic | No spending is missed or counted twice |
 | The database can't be checked | The request is refused with 503 `limits_unavailable` before any model is called |
 | A worker dies while testing a provider | After the provider's timeout plus 2 seconds, another request tests it |
@@ -179,7 +203,8 @@ Several workers on one machine: set `WEB_CONCURRENCY=4` in `.env`. Without Docke
 | `gateway_circuit_state` | target, state | 1 for the current state: `closed`, `open` or `half_open` |
 | `gateway_circuit_skips_total` | target | Times a target was skipped because its circuit was open |
 | `gateway_tokens_total` | target, type | Input and output tokens reported by the provider |
-| `gateway_estimated_cost_usd_total` | target | Tokens times the prices in `gateway.yaml`. An estimate, not the bill |
+| `gateway_estimated_cost_usd_total` | target | Tokens of answered requests times the prices in `gateway.yaml`. An estimate, not the bill |
+| `gateway_unknown_cost_calls_total` | provider, target | Calls to paid models that timed out. The provider may still bill them, and no other number includes their cost |
 | `gateway_redis_up` | | 1 if Redis answers |
 
 Keys, app names, prompts and answers are never used as labels.
@@ -194,6 +219,7 @@ python -m pytest                      # free, no API key, never calls a real mod
 docker compose up -d redis
 python -m bench.run_bench --quick     # about 4 minutes, checks that the benchmark runs
 python -m bench.run_bench             # the simulated results above, about 24 minutes, free
+python -m bench.hanging_calls         # 30% of calls never get a reply, about 4 minutes, free
 python -m bench.breaker_settings      # how the circuit settings were chosen, 20 seconds
 ```
 
@@ -206,18 +232,20 @@ python -m bench.live --route hosted              # real Claude and OpenAI, simul
 python -m bench.quality --rag PATH_TO_RAG        # locked quality test: shows the plan, sends nothing
 ```
 
+`python -m bench.review --rag PATH_TO_RAG` puts the saved answers and grades in `review.csv` for a person to check. It sends nothing.
+
 The quality test needs the [compliance RAG](https://github.com/swamini-21/compliance-rag) project and its Python environment. Add `--rehearse` to try it on 2 dev questions, and `--run-locked-test` for the real run.
 
 ## Limitations
 
 - Text only. Streaming and tool calls are refused with a clear error.
 - The circuit needs 5 timeouts, or about 15 other errors, to notice an outage. With a 15 second timeout and one request at a time, that can take over a minute.
-- If 30% of calls never get a reply at 25 at a time, the circuit still opens although the provider partly works, because the waiting calls pile up and time out together (backup answered 416 of 500, about the same with and without the timeout rule). At 10 at a time it stayed closed.
+- If 30% of calls never get a reply at 25 at a time, the circuit usually opens although the provider partly works, because the waiting calls pile up and time out together. Then the backup answers most requests (measured above). At 10 at a time it stayed closed.
 - Backup answers can be weaker (measured above). Test each app before turning fallback on.
 - All workers must run on one machine, because budgets are in SQLite. Several machines would need PostgreSQL.
 - When Redis stops, workers can't see each other's requests. With several workers, an app can pass its requests-per-minute limit in that one minute. With one worker it can't.
 - The simulated benchmark uses one worker, a fixed answer and short timeouts, and the load generator runs on the same machine. It is not a capacity test.
-- A call that times out may still be billed by the provider, and the gateway can't see that cost, so it is missing from budgets and metrics.
+- Budgets only count costs the gateway can see. A call that times out may still be billed by the provider, but it returns no token count, so it adds $0 to the budget. Real spending can therefore pass a budget. These calls are counted in `gateway_unknown_cost_calls_total` and in the "cost unknown" column of the usage report.
 - For production I would compare this with an existing gateway such as LiteLLM. I built the routing myself to understand it.
 
 ## Stack

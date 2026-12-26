@@ -69,16 +69,18 @@ The price is slower detection: about 15 failed calls instead of 5.
 
 **Reserve, then settle.** The real cost is known only after the answer. Checking only past spending would let many simultaneous requests all pass just under the limit. Reserving the worst case first prevents that. If the gateway crashes in between, the reservation stays until midnight UTC, which errs on the safe side. The reservation counts one token per byte of input, which can't be too low in any language.
 
-**Money in the database, rates in Redis.** Budgets must be exact and must survive a restart, so they live in SQLite next to the app keys. Every request already needs SQLite to check its key, so this adds no new way to fail. An earlier version kept budgets in Redis and ignored them when Redis was down. A second copy to fall back on would have to be merged when Redis returns, and that is where money gets counted twice or missed. Rate counts change on every request and may be off by a few, which is what Redis is good at.
+**Money in the database, rates in Redis.** Every cost the gateway can see must be counted exactly once, also after a restart, so budgets live in SQLite next to the app keys. Every request already needs SQLite to check its key, so this adds no new way to fail. An earlier version kept budgets in Redis and ignored them when Redis was down. A second copy to fall back on would have to be merged when Redis returns, and that is where money gets counted twice or missed. Rate counts change on every request and may be off by a few, which is what Redis is good at.
 
 **SQLite for budgets and the log.** The budget check and the reservation are one SQL statement, so two workers can't both see room for the last cent. This works for several workers on one machine. Several machines would need PostgreSQL.
+
+**A timed-out call has an unknown cost, not a zero cost.** The provider may have done the work and may bill it, but no token count comes back. The gateway doesn't guess a price. The budget counts $0 for the call, and `gateway_unknown_cost_calls_total` counts how often this happened, so the gap is visible. Compare with the provider's bill when that number grows. Charging the full reservation instead would be stricter, but a provider that hangs would then use up an app's budget without giving one answer. Timeouts of the free local model are left out, because their cost is known: nothing.
 
 ## When something fails
 
 | What fails | Rate limits | Budgets | Circuits | Requests |
 |---|---|---|---|---|
-| Redis | Each worker uses its own count and an equal share of the limit | Exact, not affected | Each worker carries on from its copy of the last state | Answered |
-| Redis stops or returns during a request | No fresh limit for the requests a worker served itself. With several workers, an app can pass its limit in that one minute, because they can't see each other's requests | Exact, not affected | At worst a few extra calls to a broken provider | Answered |
+| Redis | Each worker uses its own count and an equal share of the limit | Not affected | Each worker carries on from its copy of the last state | Answered |
+| Redis stops or returns during a request | No fresh limit for the requests a worker served itself. With several workers, an app can pass its limit in that one minute, because they can't see each other's requests | Not affected | At worst a few extra calls to a broken provider | Answered |
 | Database | - | Can't be checked | Not affected | Refused with 503 `limits_unavailable` |
 | Database, after the model answered | - | The full reservation stays counted | Not affected | Answered |
 | A worker, while testing a provider | - | Its reservations stay until midnight UTC | The test's lease runs out and another request tests | The dead worker's requests fail |
@@ -120,5 +122,7 @@ The benchmarks use Redis database 15. Circuits are shared through Redis, so in t
 - **Answer correct:** Claude Sonnet compares it with the verified reference answer, using the prompt from the RAG project.
 - **Citation correct:** Sonnet reads each cited source and judges if it supports the claims. No citation, or a source the model wasn't shown, is wrong by rule. The table also shows a strict count without a judge: did it cite a page we expected?
 - **Outdated-rule warning** and **"I don't know"** are checked by rule.
+
+`bench/review.py` puts every answer next to its grade in a CSV. The judge's columns come after the empty human columns, so a reviewer can grade first and compare afterwards. It refuses to overwrite a file that has human grades in it.
 
 The set is only for measuring. Every answer is saved once and never asked again, so nobody can repeat a run until the numbers look better. If the set is missing or changed, the script says so and stops.
