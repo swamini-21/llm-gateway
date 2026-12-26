@@ -41,6 +41,19 @@ At 10 requests at a time:
 - **Detection:** at 10 at a time, the circuit opened 0.26 to 0.30 seconds after the first failing request, or 2.0 seconds when the provider never replies, because calls have to time out first. At 1 at a time that last case took 11 seconds.
 - **Recovery:** the main provider was back in use 0.5 to 3.1 seconds after it worked again, with 0 failed requests along the way. This is one measurement per case with a 5 second cooldown. The normal setting is 30 seconds.
 
+**Throughput** of the full gateway, in requests per second:
+
+| Situation | 1 at a time | 10 at a time | 25 at a time |
+|---|---|---|---|
+| Normal operation | 16.0 | 116.2 | 120.3 |
+| 30% of calls fail | 6.4 | 67.3 | 111.2 |
+| Full outage (can't connect) | 5.7 | 57.3 | 121.7 |
+| Provider never replies | 3.9 | 45.2 | 84.2 |
+| Provider answers HTTP 429 | 6.1 | 58.5 | 122.9 |
+| Provider answers HTTP 500 | 5.7 | 55.8 | 120.0 |
+
+These numbers are limited by the simulated answer times and by the test machine, which also runs the load generator. They don't show how much traffic the gateway can handle.
+
 All levels of load, p99, retries and fallbacks are in [`simulated.md`](bench/results/simulated.md), and every single latency is in [`simulated.json`](bench/results/simulated.json).
 
 ### What the benchmark changed
@@ -136,7 +149,7 @@ flowchart LR
 1. **Retry.** Timeouts, connection errors, rate limits and server errors are tried once more after a short random wait. If the provider asks for a long wait, the gateway uses the backup right away.
 2. **Fallback.** If Claude still fails, the next model in the route answers. The response says which model answered, so an app can tell its users.
 3. **Circuit breaker.** A model is skipped for 30 seconds when 75% of its last 20 calls failed, or after 5 timeouts with no good answer in between. Then one request tests it. All gateway workers share this through Redis.
-4. **Limits.** Each app has a requests-per-minute limit and a daily budget. The most a request could cost is reserved before the call and corrected afterwards. Both still hold when Redis is down.
+4. **Limits.** Each app has a requests-per-minute limit and a daily budget. The most a request could cost is reserved before the call and corrected afterwards. When Redis is down, budgets are still enforced. Each worker then counts requests on its own, so with several workers an app can pass its requests-per-minute limit.
 5. **Log and metrics.** Tokens, cost, timing and every attempt are saved and exported to Prometheus. Prompts and answers are not.
 
 The reasons behind each choice are in [docs/DESIGN.md](docs/DESIGN.md).
